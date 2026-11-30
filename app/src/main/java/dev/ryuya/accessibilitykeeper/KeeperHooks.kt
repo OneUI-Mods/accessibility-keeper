@@ -13,6 +13,7 @@ import io.github.libxposed.api.XposedInterface
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 
 /**
  * system_server only. A force stop normally removes every accessibility service of the stopped app
@@ -36,31 +37,63 @@ internal class KeeperHooks(
     private val serviceConnection =
         loader.loadClass("com.android.server.accessibility.AccessibilityServiceConnection")
     private val forceStopped =
-        manager
-            .getDeclaredMethod("onPackagesForceStoppedLocked", Array<String>::class.java, userState)
-            .accessible()
-    private val binderDied = serviceConnection.getDeclaredMethod("binderDied").accessible()
-    private val getLock = manager.getDeclaredMethod("getLock").accessible()
-    private val currentUserState = manager.getDeclaredMethod("getCurrentUserState").accessible()
+        manager.method(
+            "onPackagesForceStoppedLocked",
+            Boolean::class.javaPrimitiveType!!,
+            Array<String>::class.java,
+            userState,
+        )
+    private val binderDied = serviceConnection.method("binderDied", Void.TYPE)
+    private val getLock = manager.method("getLock", Any::class.java)
+    private val currentUserState = manager.method("getCurrentUserState", userState)
     private val userStateChanged =
-        manager.getDeclaredMethod("onUserStateChangedLocked", userState).accessible()
-    private val enabled = userState.field("mEnabledServices")
-    private val binding = userState.field("mBindingServices")
-    private val crashed = userState.field("mCrashedServices")
-    private val userId = userState.field("mUserId")
-    private val component = connection.field("mComponentName")
-    private val system = connection.field("mSystemSupport")
-    private val context = manager.field("mContext")
+        try {
+            manager.method("onUserStateChangedLocked", Void.TYPE, userState)
+        } catch (_: NoSuchMethodException) {
+            manager.method(
+                "onUserStateChangedLocked",
+                Void.TYPE,
+                userState,
+                Boolean::class.javaPrimitiveType!!,
+            )
+        }
+    private val enabled = userState.field("mEnabledServices", Set::class.java)
+    private val binding = userState.field("mBindingServices", Set::class.java)
+    private val crashed = userState.field("mCrashedServices", Set::class.java)
+    private val userId = userState.field("mUserId", Int::class.javaPrimitiveType!!)
+    private val component = connection.field("mComponentName", ComponentName::class.java)
+    private val system = connection.field("mSystemSupport", manager)
+    private val context = manager.field("mContext", Context::class.java)
     private val handles = mutableListOf<XposedInterface.HookHandle>()
     private var owner = WeakReference<Any>(null)
     private var receiver: BroadcastReceiver? = null
     private var receiverContext: Context? = null
     private var thread: HandlerThread? = null
 
-    private fun Class<*>.field(name: String): Field =
-        getDeclaredField(name).apply { isAccessible = true }
+    private fun Class<*>.field(name: String, type: Class<*>): Field =
+        getDeclaredField(name).apply {
+            check(this.type == type && !Modifier.isStatic(modifiers)) {
+                "Incompatible accessibility field: $this"
+            }
+            isAccessible = true
+        }
 
-    private fun Method.accessible(): Method = apply { isAccessible = true }
+    private fun Class<*>.method(name: String, result: Class<*>, vararg args: Class<*>): Method =
+        getDeclaredMethod(name, *args).apply {
+            check(returnType == result && !Modifier.isStatic(modifiers)) {
+                "Incompatible accessibility method: $this"
+            }
+            isAccessible = true
+        }
+
+    private fun notifyUserStateChanged(service: Any, state: Any) {
+        if (userStateChanged.parameterCount == 1) {
+            userStateChanged.invoke(service, state)
+        } else {
+            // One UI 8 uses the overload directly for normal state changes.
+            userStateChanged.invoke(service, state, false)
+        }
+    }
 
     @Suppress("UNCHECKED_CAST")
     private fun set(field: Field, state: Any) = field.get(state) as MutableSet<ComponentName>
@@ -123,7 +156,7 @@ internal class KeeperHooks(
                                 set(enabled, state).contains(name) &&
                                     set(crashed, state).remove(name)
                             ) {
-                                userStateChanged.invoke(service, state)
+                                notifyUserStateChanged(service, state)
                             }
                         }
                     }
@@ -159,7 +192,7 @@ internal class KeeperHooks(
                         if (released.isEmpty()) return
                         waiting.removeAll(released.toSet())
                         set(crashed, state).removeAll(released.toSet())
-                        userStateChanged.invoke(manager, state)
+                        notifyUserStateChanged(manager, state)
                         Log.i(TAG, "RESUMED $pkg user=${userId.getInt(state)}")
                     }
                 }
