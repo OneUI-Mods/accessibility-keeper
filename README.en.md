@@ -1,10 +1,10 @@
 # Accessibility Keeper
 
-Installation requires Android 16 (API 36) or later.
+Installation requires Android 15 (API 35) or later.
 
 [日本語](README.md) · [English](README.en.md)
 
-A Vector / Xposed module that keeps an app's accessibility permission when the app is force stopped. Supports Android 16 and 17 with libxposed API 102.
+A Vector / Xposed module that keeps an app's accessibility permission when the app is force stopped. Supports Android 15–17 with libxposed API 102.
 
 ## Features
 
@@ -20,7 +20,7 @@ The force stop itself still ends the app's process as before.
 ## Requirements
 
 - Validated on the Galaxy S26 Ultra (SM-S948Q), Android 17 / One UI 9 (BZI9).
-- Android 16 / One UI 8 checked with stock ROMs and an emulated service fixture.
+- Android 15 / One UI 7 and Android 16 / One UI 8 checked with stock ROMs and an emulated service fixture.
 - Vector (libxposed API 102).
 
 ## Usage

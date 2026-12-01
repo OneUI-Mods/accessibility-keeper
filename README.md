@@ -1,10 +1,10 @@
 # Accessibility Keeper
 
-インストールにはAndroid 16（API 36）以降が必要です。
+インストールにはAndroid 15（API 35）以降が必要です。
 
 [日本語](README.md) · [English](README.en.md)
 
-アプリを強制終了しても、そのアプリのユーザー補助の許可が外れないようにするVector / Xposedモジュールです。Android 16 / 17、libxposed API 102に対応します。
+アプリを強制終了しても、そのアプリのユーザー補助の許可が外れないようにするVector / Xposedモジュールです。Android 15～17、libxposed API 102に対応します。
 
 ## できること
 
@@ -20,7 +20,7 @@
 ## 対応環境
 
 - 動作確認済み：Galaxy S26 Ultra（SM-S948Q）、Android 17 / One UI 9（BZI9）
-- Android 16 / One UI 8は純正ROMの参照先と試験用サービスで確認済み
+- Android 15 / One UI 7とAndroid 16 / One UI 8は純正ROMの参照先と試験用サービスで確認済み
 - Vector（libxposed API 102）
 
 ## 使い方

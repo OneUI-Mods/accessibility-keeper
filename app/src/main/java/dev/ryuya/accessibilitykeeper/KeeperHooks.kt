@@ -62,7 +62,19 @@ internal class KeeperHooks(
     private val crashed = userState.field("mCrashedServices", Set::class.java)
     private val userId = userState.field("mUserId", Int::class.javaPrimitiveType!!)
     private val component = connection.field("mComponentName", ComponentName::class.java)
-    private val system = connection.field("mSystemSupport", manager)
+    private val system =
+        connection.getDeclaredField("mSystemSupport").apply {
+            val declared = type
+            val validType =
+                declared == manager ||
+                    (declared.name == connection.name + "\$SystemSupport" &&
+                        declared.isInterface &&
+                        declared.isAssignableFrom(manager))
+            check(validType && !Modifier.isStatic(modifiers)) {
+                "Incompatible accessibility field: $this"
+            }
+            isAccessible = true
+        }
     private val context = manager.field("mContext", Context::class.java)
     private val handles = mutableListOf<XposedInterface.HookHandle>()
     private var owner = WeakReference<Any>(null)
@@ -90,7 +102,7 @@ internal class KeeperHooks(
         if (userStateChanged.parameterCount == 1) {
             userStateChanged.invoke(service, state)
         } else {
-            // One UI 8 uses the overload directly for normal state changes.
+            // One UI 7 and 8 use the overload directly for normal state changes.
             userStateChanged.invoke(service, state, false)
         }
     }
@@ -149,7 +161,12 @@ internal class KeeperHooks(
                 if (active) {
                     val name = component.get(chain.thisObject) as? ComponentName
                     val service = system.get(chain.thisObject)
-                    if (name != null && service != null && recentlyKept(name)) {
+                    if (
+                        name != null &&
+                            service != null &&
+                            manager.isInstance(service) &&
+                            recentlyKept(name)
+                    ) {
                         synchronized(getLock.invoke(service)!!) {
                             val state = currentUserState.invoke(service)!!
                             if (
