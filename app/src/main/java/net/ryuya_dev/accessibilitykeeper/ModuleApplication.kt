@@ -1,4 +1,4 @@
-package dev.ryuya.accessibilitykeeper
+package net.ryuya_dev.accessibilitykeeper
 
 import android.app.Application
 import android.content.SharedPreferences

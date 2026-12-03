@@ -4,17 +4,17 @@ plugins {
 }
 
 android {
-    namespace = "dev.ryuya.accessibilitykeeper"
+    namespace = "net.ryuya_dev.accessibilitykeeper"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
     buildToolsVersion = "37.0.0"
     defaultConfig {
-        applicationId = "dev.ryuya.accessibilitykeeper"
+        applicationId = "net.ryuya_dev.accessibilitykeeper"
         minSdk = 35
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.1.7"
+        versionCode = 10
+        versionName = "0.1.8"
     }
     buildFeatures { buildConfig = true }
     buildTypes {

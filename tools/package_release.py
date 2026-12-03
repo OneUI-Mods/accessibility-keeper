@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = "dev.ryuya.accessibilitykeeper"
+PACKAGE = "net.ryuya_dev.accessibilitykeeper"
 NAME = "AccessibilityKeeper"
 CERTIFICATE = (ROOT / "signing-certificate.sha256").read_text().strip()
 TARGET_SDK = "37"
