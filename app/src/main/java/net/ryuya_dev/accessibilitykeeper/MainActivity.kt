@@ -78,10 +78,12 @@ class MainActivity : AppCompatActivity() {
             MaterialCardView(
                     this,
                     null,
-                    com.google.android.material.R.attr.materialCardViewOutlinedStyle,
+                    com.google.android.material.R.attr.materialCardViewFilledStyle,
                 )
                 .apply {
                     radius = dp(24).toFloat()
+                    strokeWidth = 0
+                    cardElevation = 0f
                     setContentPadding(dp(16), dp(8), dp(16), dp(16))
                     layoutParams =
                         LinearLayout.LayoutParams(
@@ -184,7 +186,23 @@ class MainActivity : AppCompatActivity() {
         )
         val scroll =
             ScrollView(this).apply {
-                addView(content)
+                addView(
+                    content,
+                    android.widget.FrameLayout.LayoutParams(
+                        -1,
+                        -2,
+                        android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL,
+                    ),
+                )
+                addOnLayoutChangeListener { view, left, _, right, _, _, _, _, _ ->
+                    val available = right - left - view.paddingLeft - view.paddingRight
+                    val width = if (available > dp(640)) dp(640) else -1
+                    val params = content.layoutParams
+                    if (params.width != width) {
+                        params.width = width
+                        content.requestLayout()
+                    }
+                }
             }
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
