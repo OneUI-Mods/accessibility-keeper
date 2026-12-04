@@ -13,7 +13,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 
 class MainActivity : AppCompatActivity() {
@@ -238,35 +237,5 @@ class MainActivity : AppCompatActivity() {
         modes.visibility = View.VISIBLE
     }
 
-    private fun showLicenses() {
-        val catalog =
-            org.json.JSONArray(assets.open("legal/libraries.json").bufferedReader().readText())
-        val names = (0 until catalog.length()).map { catalog.getJSONObject(it) }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.licenses)
-            .setItems(
-                names
-                    .map {
-                        "${it.getString("title")} ${it.getString("version")} (${it.getString("license")})"
-                    }
-                    .toTypedArray(),
-            ) { _, which ->
-                val item = names[which]
-                val body = assets.open(item.getString("asset")).bufferedReader().readText()
-                MaterialAlertDialogBuilder(this)
-                    .setTitle(item.getString("title"))
-                    .setMessage(
-                        item.optString("notice").let { if (it.isEmpty()) body else "$it\n\n$body" },
-                    )
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
-                    .findViewById<android.widget.TextView>(android.R.id.message)
-                    ?.apply {
-                        setTextIsSelectable(true)
-                        setLineSpacing(dp(4).toFloat(), 1f)
-                    }
-            }
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
-    }
+    private fun showLicenses() = LicenseDocuments.show(this)
 }

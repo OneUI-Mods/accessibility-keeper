@@ -1,0 +1,11 @@
+<resources>
+    <string name="license_back_action">Back</string>
+    <string name="license_app_section">App</string>
+    <string name="license_libraries_section">Libraries</string>
+    <string name="license_copy_action">Copy</string>
+    <string name="license_project_title">App license</string>
+    <string name="license_component_notice">Third-party notices</string>
+    <string name="license_cannot_read">The license could not be opened.</string>
+    <string name="license_find_component">Search libraries</string>
+    <string name="license_find_empty">No matching libraries</string>
+</resources>

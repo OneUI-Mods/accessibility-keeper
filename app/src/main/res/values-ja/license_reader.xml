@@ -1,0 +1,11 @@
+<resources>
+    <string name="license_back_action">戻る</string>
+    <string name="license_app_section">アプリ</string>
+    <string name="license_libraries_section">ライブラリ</string>
+    <string name="license_copy_action">コピー</string>
+    <string name="license_project_title">アプリのライセンス</string>
+    <string name="license_component_notice">第三者ライブラリの通知</string>
+    <string name="license_cannot_read">ライセンスを開けませんでした。</string>
+    <string name="license_find_component">ライブラリを検索</string>
+    <string name="license_find_empty">一致するライブラリがありません</string>
+</resources>
