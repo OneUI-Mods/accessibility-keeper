@@ -13,8 +13,8 @@ android {
         applicationId = "net.ryuya_dev.accessibilitykeeper"
         minSdk = 35
         targetSdk = 37
-        versionCode = 10
-        versionName = "0.1.8"
+        versionCode = 11
+        versionName = "0.1.9"
     }
     buildFeatures { buildConfig = true }
     buildTypes {

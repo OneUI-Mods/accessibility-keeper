@@ -51,26 +51,45 @@ class MainActivity : AppCompatActivity() {
                     com.google.android.material.R.style.TextAppearance_Material3_BodyMedium,
                 )
                 .apply {
-                    setPadding(0, dp(8), 0, dp(16))
+                    setPadding(0, dp(8), 0, dp(12))
                 },
         )
         status =
             text(
-                R.string.status_waiting,
-                com.google.android.material.R.style.TextAppearance_Material3_LabelLarge,
-            )
-        content.addView(status)
+                    R.string.status_waiting,
+                    com.google.android.material.R.style.TextAppearance_Material3_TitleSmall,
+                )
+                .apply {
+                    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                }
+        content.addView(
+            MaterialCardView(
+                    this,
+                    null,
+                    com.google.android.material.R.attr.materialCardViewFilledStyle,
+                )
+                .apply {
+                    radius = dp(16).toFloat()
+                    setContentPadding(dp(16), dp(12), dp(16), dp(12))
+                    addView(status)
+                },
+        )
         val card =
-            MaterialCardView(this).apply {
-                radius = dp(24).toFloat()
-                setContentPadding(dp(20), dp(12), dp(20), dp(16))
-                layoutParams =
-                    LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                        )
-                        .apply { topMargin = dp(16) }
-            }
+            MaterialCardView(
+                    this,
+                    null,
+                    com.google.android.material.R.attr.materialCardViewOutlinedStyle,
+                )
+                .apply {
+                    radius = dp(24).toFloat()
+                    setContentPadding(dp(16), dp(8), dp(16), dp(16))
+                    layoutParams =
+                        LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                            )
+                            .apply { topMargin = dp(12) }
+                }
         val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         enabled =
             MaterialSwitch(this).apply {
@@ -102,12 +121,14 @@ class MainActivity : AppCompatActivity() {
                     RadioButton(context).apply {
                         id = R.id.mode_wait
                         setText(R.string.mode_wait)
+                        minHeight = dp(48)
                     },
                 )
                 addView(
                     RadioButton(context).apply {
                         id = R.id.mode_reconnect
                         setText(R.string.mode_reconnect)
+                        minHeight = dp(48)
                     },
                 )
                 setOnCheckedChangeListener { _, checked ->
@@ -135,7 +156,8 @@ class MainActivity : AppCompatActivity() {
                     com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
                 )
                 .apply {
-                    setPadding(0, dp(24), 0, dp(4))
+                    setPadding(0, dp(20), 0, dp(4))
+                    ViewCompat.setAccessibilityHeading(this, true)
                 },
         )
         content.addView(
@@ -150,10 +172,20 @@ class MainActivity : AppCompatActivity() {
             MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
                 setText(R.string.licenses)
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                minHeight = dp(48)
+                layoutParams =
+                    LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { topMargin = dp(12) }
                 setOnClickListener { showLicenses() }
             },
         )
-        val scroll = ScrollView(this).apply { addView(content) }
+        val scroll =
+            ScrollView(this).apply {
+                addView(content)
+            }
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
