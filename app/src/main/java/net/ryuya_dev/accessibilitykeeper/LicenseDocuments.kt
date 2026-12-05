@@ -129,12 +129,7 @@ class LicenseDocumentsActivity : AppCompatActivity() {
             isAppearanceLightStatusBars = iconsAreDark
             isAppearanceLightNavigationBars = iconsAreDark
         }
-        onBackPressedDispatcher.addCallback(
-            this,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() = goBack()
-            },
-        )
+        onBackPressedDispatcher.addCallback(this, detailBack)
         render(if (selected == -1) catalogOffset else state?.getInt("documentOffset") ?: 0)
     }
 
@@ -143,6 +138,10 @@ class LicenseDocumentsActivity : AppCompatActivity() {
         outState.putInt("catalogOffset", if (selected < 0) scroll.scrollY else catalogOffset)
         outState.putInt("documentOffset", scroll.scrollY)
         super.onSaveInstanceState(outState)
+    }
+
+    private val detailBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = goBack()
     }
 
     private fun goBack() {
@@ -154,6 +153,7 @@ class LicenseDocumentsActivity : AppCompatActivity() {
     }
 
     private fun render(scrollOffset: Int = 0) {
+        detailBack.isEnabled = selected >= 0
         body.removeAllViews()
         toolbar.menu.clear()
         if (selected < 0) {
