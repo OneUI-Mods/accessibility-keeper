@@ -140,9 +140,10 @@ class LicenseDocumentsActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
     }
 
-    private val detailBack = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = goBack()
-    }
+    private val detailBack =
+        object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() = goBack()
+        }
 
     private fun goBack() {
         if (selected < 0) finish()
