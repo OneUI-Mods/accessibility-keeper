@@ -15,6 +15,8 @@ class ModuleApplication : Application() {
             object : XposedServiceHelper.OnServiceListener {
                 override fun onServiceBind(service: XposedService) {
                     current = service
+                    Thread({ DexKitProvider.warmupAll(this@ModuleApplication) }, "DexKitWarmup")
+                        .start()
                     listeners.forEach { it() }
                 }
 
@@ -33,6 +35,11 @@ class ModuleApplication : Application() {
         val settings: SharedPreferences?
             get() = current?.let {
                 runCatching { it.getRemotePreferences(KeeperHooks.GROUP) }.getOrNull()
+            }
+
+        val dexCache: SharedPreferences?
+            get() = current?.let {
+                runCatching { it.getRemotePreferences(DexFeatureCache.REMOTE_GROUP) }.getOrNull()
             }
     }
 }

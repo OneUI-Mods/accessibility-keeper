@@ -13,8 +13,8 @@ android {
         applicationId = "net.ryuya_dev.accessibilitykeeper"
         minSdk = 35
         targetSdk = 37
-        versionCode = 15
-        versionName = "0.1.13"
+        versionCode = 16
+        versionName = "0.1.14"
     }
     buildFeatures { buildConfig = true }
     buildTypes {
@@ -37,6 +37,7 @@ android {
 dependencies {
     implementation("io.github.libxposed:service:102.0.0")
     compileOnly("io.github.libxposed:api:102.0.0")
+    implementation("org.luckypray:dexkit:2.3.0")
     implementation("com.google.android.material:material:1.14.0")
     testImplementation("junit:junit:4.13.2")
 }

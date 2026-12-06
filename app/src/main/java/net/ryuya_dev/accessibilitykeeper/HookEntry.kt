@@ -19,6 +19,9 @@ class HookEntry : XposedModule() {
 
     private fun start(classLoader: ClassLoader, waiting: MutableSet<ComponentName>, manager: Any?) {
         try {
+            DexFeatureCache.configureRemote(
+                runCatching { getRemotePreferences(DexFeatureCache.REMOTE_GROUP) }.getOrNull(),
+            )
             val installed =
                 KeeperHooks(this, classLoader, getRemotePreferences(KeeperHooks.GROUP), waiting)
             installed.install()

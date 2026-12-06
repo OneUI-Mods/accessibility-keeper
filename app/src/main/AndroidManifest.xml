@@ -8,5 +8,9 @@
                 <category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
         <activity android:name=".LicenseDocumentsActivity" android:exported="false" />
+        <provider
+            android:name=".DexKitProvider"
+            android:authorities="${applicationId}.dexkit"
+            android:exported="true" />
     </application>
 </manifest>

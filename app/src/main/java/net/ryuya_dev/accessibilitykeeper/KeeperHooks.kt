@@ -28,14 +28,28 @@ internal class KeeperHooks(
     /** Components kept while waiting for their app to be opened again; survives hot updates. */
     val waiting: MutableSet<ComponentName>,
 ) {
+    private val forceStopBindings = AccessibilityDexResolvers.resolveForceStop()
+    private val binderDiedBindings = AccessibilityDexResolvers.resolveBinderDied()
     private val manager =
-        loader.loadClass("com.android.server.accessibility.AccessibilityManagerService")
+        loader.loadClass(
+            forceStopBindings?.managerClass
+                ?: "com.android.server.accessibility.AccessibilityManagerService",
+        )
     private val userState =
-        loader.loadClass("com.android.server.accessibility.AccessibilityUserState")
+        loader.loadClass(
+            forceStopBindings?.userStateClass
+                ?: "com.android.server.accessibility.AccessibilityUserState",
+        )
     private val connection =
-        loader.loadClass("com.android.server.accessibility.AbstractAccessibilityServiceConnection")
+        loader.loadClass(
+            binderDiedBindings?.abstractConnectionClass
+                ?: "com.android.server.accessibility.AbstractAccessibilityServiceConnection",
+        )
     private val serviceConnection =
-        loader.loadClass("com.android.server.accessibility.AccessibilityServiceConnection")
+        loader.loadClass(
+            binderDiedBindings?.serviceConnectionClass
+                ?: "com.android.server.accessibility.AccessibilityServiceConnection",
+        )
     private val forceStopped =
         manager.method(
             "onPackagesForceStoppedLocked",
