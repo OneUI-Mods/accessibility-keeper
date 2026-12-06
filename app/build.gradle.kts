@@ -13,14 +13,18 @@ android {
         applicationId = "net.ryuya_dev.accessibilitykeeper"
         minSdk = 35
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.1.12"
+        versionCode = 15
+        versionName = "0.1.13"
     }
     buildFeatures { buildConfig = true }
     buildTypes {
         release {
             isDebuggable = false
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
     compileOptions {
