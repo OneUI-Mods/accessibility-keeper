@@ -8,48 +8,87 @@ import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
 import java.util.Collections
 
-/** Loaded only into system_server; the app process uses the module's own settings screen. */
+/** system_server にのみロードされる Xposed エントリーポイント。 */
 class HookEntry : XposedModule() {
+    private val crashGuard =
+        SystemServerCrashGuard(
+            onStateReported = { state -> DexFeatureCache.reportCrashGuardAsync(state) },
+        )
     private var hooks: KeeperHooks? = null
     private var loader: ClassLoader? = null
 
     override fun onSystemServerStarting(param: SystemServerStartingParam) {
-        start(param.classLoader, Collections.synchronizedSet(HashSet()), null)
+        start(
+            classLoader = param.classLoader,
+            waiting = Collections.synchronizedSet(HashSet()),
+            manager = null,
+            isHotReload = false,
+        )
     }
 
-    private fun start(classLoader: ClassLoader, waiting: MutableSet<ComponentName>, manager: Any?) {
+    private fun start(
+        classLoader: ClassLoader,
+        waiting: MutableSet<ComponentName>,
+        manager: Any?,
+        isHotReload: Boolean,
+    ) {
+        loader = classLoader
+        var installed: KeeperHooks? = null
         try {
+            val settings = runCatching { getRemotePreferences(KeeperHooks.GROUP) }.getOrNull()
+            val resetEpoch = SystemServerCrashGuard.readResetEpoch(settings)
+            val attempt =
+                crashGuard.beginAttempt(resetEpoch = resetEpoch, isHotReload = isHotReload)
+            if (!attempt.allowed) {
+                Log.w(
+                    KeeperHooks.TAG,
+                    "CRASH_GUARD_SUPPRESSED hooks skipped failures=${attempt.state.failures}",
+                )
+                return
+            }
+
             DexFeatureCache.configureRemote(
                 runCatching { getRemotePreferences(DexFeatureCache.REMOTE_GROUP) }.getOrNull(),
             )
-            val installed =
-                KeeperHooks(this, classLoader, getRemotePreferences(KeeperHooks.GROUP), waiting)
+            val resolvedSettings = settings ?: getRemotePreferences(KeeperHooks.GROUP)
+            installed = KeeperHooks(this, classLoader, resolvedSettings, waiting)
             installed.install()
             installed.resume(manager)
             hooks = installed
-            loader = classLoader
+            crashGuard.scheduleHealthy()
             Log.i(KeeperHooks.TAG, "READY build=${BuildConfig.VERSION_CODE}")
         } catch (error: ReflectiveOperationException) {
+            installed?.close()
+            crashGuard.markHealthy()
             Log.e(KeeperHooks.TAG, "UNSUPPORTED", error)
         } catch (error: RuntimeException) {
+            installed?.close()
             Log.e(KeeperHooks.TAG, "UNSUPPORTED", error)
         }
     }
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
-        val current = hooks ?: return false
+        crashGuard.cancelScheduledHealthy()
         val classLoader = loader ?: return false
-        param.setSavedInstanceState(arrayOf(classLoader, current.waiting, current.managerInstance))
-        current.close()
+        val current = hooks
+        val savedWaiting = current?.waiting ?: Collections.synchronizedSet(HashSet<ComponentName>())
+        param.setSavedInstanceState(arrayOf(classLoader, savedWaiting, current?.managerInstance))
+        current?.close()
         hooks = null
         return true
     }
 
     override fun onHotReloaded(param: HotReloadedParam) {
+        crashGuard.cancelScheduledHealthy()
         val state = param.savedInstanceState as Array<*>
         @Suppress("UNCHECKED_CAST")
-        start(state[0] as ClassLoader, state[1] as MutableSet<ComponentName>, state[2])
-        param.oldHookHandles.forEach { it.unhook() }
+        start(
+            classLoader = state[0] as ClassLoader,
+            waiting = state[1] as MutableSet<ComponentName>,
+            manager = state[2],
+            isHotReload = true,
+        )
+        param.oldHookHandles.forEach { runCatching { it.unhook() } }
         Log.i(
             KeeperHooks.TAG,
             "ONEUI_MODS_HOT_RELOAD package=${BuildConfig.APPLICATION_ID} version=${BuildConfig.VERSION_CODE} pid=${android.os.Process.myPid()}",

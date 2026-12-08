@@ -13,4 +13,11 @@
   <string name="licenses">Open-source licenses</string>
   <string name="apps_title">Apps</string>
   <string name="apps_note">All apps are on by default. Turn an app off to let a force stop turn off its accessibility as usual.</string>
+  <string name="crash_guard_title">Bootloop protection</string>
+  <string name="crash_guard_status_waiting">Waiting for Xposed connection.</string>
+  <string name="crash_guard_status_normal">Protection active (normal).</string>
+  <string name="crash_guard_status_blocked">Hooks paused after %1$d consecutive incomplete startups. Reset below or update the module to re-enable.</string>
+  <string name="crash_guard_status_reset_pending">Reset saved. Hooks will resume on the next reboot or reload.</string>
+  <string name="crash_guard_reset_button">Reset crash protection</string>
+  <string name="crash_guard_reset_failed">Failed to save reset request.</string>
 </resources>

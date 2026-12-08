@@ -14,13 +14,22 @@ import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.materialswitch.MaterialSwitch
+import java.util.concurrent.Executors
 
+/** AccessibilityKeeper の設定およびブートループ保護管理画面。 */
 class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
+    private lateinit var guardStatus: TextView
+    private lateinit var resetGuardButton: MaterialButton
     private lateinit var enabled: MaterialSwitch
     private lateinit var modes: RadioGroup
     private lateinit var apps: LinearLayout
     private val appSwitches = mutableMapOf<String, MaterialSwitch>()
+    private val ioExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "AccessibilityKeeperUiIo").apply { isDaemon = true }
+    }
+    private var resettingGuard = false
+    private var lastResetFailed = false
     private val refresh = { runOnUiThread { show() } }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -49,9 +58,7 @@ class MainActivity : AppCompatActivity() {
                     R.string.summary,
                     com.google.android.material.R.style.TextAppearance_Material3_BodyMedium,
                 )
-                .apply {
-                    setPadding(0, dp(8), 0, dp(12))
-                },
+                .apply { setPadding(0, dp(8), 0, dp(12)) },
         )
         status =
             text(
@@ -73,6 +80,57 @@ class MainActivity : AppCompatActivity() {
                     addView(status)
                 },
         )
+        val guardCard =
+            MaterialCardView(
+                    this,
+                    null,
+                    com.google.android.material.R.attr.materialCardViewFilledStyle,
+                )
+                .apply {
+                    radius = dp(16).toFloat()
+                    strokeWidth = 0
+                    cardElevation = 0f
+                    setContentPadding(dp(16), dp(12), dp(16), dp(12))
+                    layoutParams =
+                        LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                            )
+                            .apply { topMargin = dp(12) }
+                }
+        val guardInner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        guardInner.addView(
+            text(
+                R.string.crash_guard_title,
+                com.google.android.material.R.style.TextAppearance_Material3_TitleSmall,
+            ),
+        )
+        guardStatus =
+            text(
+                    R.string.crash_guard_status_waiting,
+                    com.google.android.material.R.style.TextAppearance_Material3_BodySmall,
+                )
+                .apply {
+                    setPadding(0, dp(4), 0, dp(8))
+                    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                }
+        guardInner.addView(guardStatus)
+        resetGuardButton =
+            MaterialButton(
+                    this,
+                    null,
+                    com.google.android.material.R.attr.materialButtonOutlinedStyle,
+                )
+                .apply {
+                    setText(R.string.crash_guard_reset_button)
+                    minHeight = dp(48)
+                    isEnabled = false
+                    setOnClickListener { requestCrashGuardReset() }
+                }
+        guardInner.addView(resetGuardButton)
+        guardCard.addView(guardInner)
+        content.addView(guardCard)
+
         val card =
             MaterialCardView(
                     this,
@@ -102,8 +160,9 @@ class MainActivity : AppCompatActivity() {
                         ?.putBoolean(KeeperHooks.KEY_ENABLED, checked)
                         ?.apply()
                     modes.isEnabled = checked
-                    for (index in 0 until modes.childCount) modes.getChildAt(index).isEnabled =
-                        checked
+                    for (index in 0 until modes.childCount) {
+                        modes.getChildAt(index).isEnabled = checked
+                    }
                 }
             }
         inner.addView(enabled)
@@ -112,9 +171,7 @@ class MainActivity : AppCompatActivity() {
                     R.string.after_force_stop,
                     com.google.android.material.R.style.TextAppearance_Material3_TitleSmall,
                 )
-                .apply {
-                    setPadding(0, dp(12), 0, dp(4))
-                },
+                .apply { setPadding(0, dp(12), 0, dp(4)) },
         )
         modes =
             RadioGroup(this).apply {
@@ -145,9 +202,7 @@ class MainActivity : AppCompatActivity() {
                     R.string.mode_note,
                     com.google.android.material.R.style.TextAppearance_Material3_BodySmall,
                 )
-                .apply {
-                    setPadding(0, dp(8), 0, 0)
-                },
+                .apply { setPadding(0, dp(8), 0, 0) },
         )
         card.addView(inner)
         content.addView(card)
@@ -190,7 +245,7 @@ class MainActivity : AppCompatActivity() {
                     android.widget.FrameLayout.LayoutParams(
                         -1,
                         -2,
-                        android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL,
+                        Gravity.TOP or Gravity.CENTER_HORIZONTAL,
                     ),
                 )
                 addOnLayoutChangeListener { view, left, _, right, _, _, _, _, _ ->
@@ -222,6 +277,35 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        ioExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    /** RemotePreferences の resetEpoch を同期 commit() で更新し、CrashGuard の手動解除を要求する。 */
+    private fun requestCrashGuardReset() {
+        val settings = ModuleApplication.settings ?: return
+        if (resettingGuard) return
+        resettingGuard = true
+        lastResetFailed = false
+        resetGuardButton.isEnabled = false
+        ioExecutor.execute {
+            val committed = runCatching {
+                val currentEpoch = settings.getLong(SystemServerCrashGuard.KEY_RESET_EPOCH, 0L)
+                settings
+                    .edit()
+                    .putLong(SystemServerCrashGuard.KEY_RESET_EPOCH, currentEpoch + 1L)
+                    .commit()
+            }
+                .getOrDefault(false)
+            runOnUiThread {
+                resettingGuard = false
+                lastResetFailed = !committed
+                show()
+            }
+        }
+    }
+
     private fun show() {
         val settings = ModuleApplication.settings
         status.setText(if (settings == null) R.string.status_waiting else R.string.status_ready)
@@ -232,9 +316,39 @@ class MainActivity : AppCompatActivity() {
             if (settings?.getBoolean(KeeperHooks.KEY_RECONNECT, false) == true) R.id.mode_reconnect
             else R.id.mode_wait,
         )
-        for (index in 0 until modes.childCount) modes.getChildAt(index).isEnabled =
-            settings != null && on
+        for (index in 0 until modes.childCount) {
+            modes.getChildAt(index).isEnabled = settings != null && on
+        }
         modes.visibility = View.VISIBLE
+
+        resetGuardButton.isEnabled = settings != null && !resettingGuard
+        guardStatus.text =
+            when {
+                settings == null -> getString(R.string.crash_guard_status_waiting)
+                lastResetFailed -> getString(R.string.crash_guard_reset_failed)
+                else -> {
+                    val currentEpoch = runCatching {
+                        settings.getLong(SystemServerCrashGuard.KEY_RESET_EPOCH, 0L)
+                    }
+                        .getOrDefault(0L)
+                    when (
+                        val reported = SystemServerCrashGuard.readReportedStatus(this, currentEpoch)
+                    ) {
+                        is SystemServerCrashGuard.ReportedStatus.Blocked ->
+                            getString(R.string.crash_guard_status_blocked, reported.failures)
+                        SystemServerCrashGuard.ReportedStatus.RESET_PENDING ->
+                            getString(R.string.crash_guard_status_reset_pending)
+                        SystemServerCrashGuard.ReportedStatus.Healthy ->
+                            getString(R.string.crash_guard_status_normal)
+                        SystemServerCrashGuard.ReportedStatus.UNKNOWN ->
+                            if (currentEpoch > 0L) {
+                                getString(R.string.crash_guard_status_reset_pending)
+                            } else {
+                                getString(R.string.crash_guard_status_normal)
+                            }
+                    }
+                }
+            }
     }
 
     private fun showLicenses() = LicenseDocuments.show(this)

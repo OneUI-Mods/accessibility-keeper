@@ -11,6 +11,7 @@
         <provider
             android:name=".DexKitProvider"
             android:authorities="${applicationId}.dexkit"
+            android:directBootAware="true"
             android:exported="true" />
     </application>
 </manifest>
