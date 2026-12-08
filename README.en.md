@@ -13,14 +13,14 @@ A Vector / Xposed module that keeps an app's accessibility permission when the a
   - **Wait until the app is opened again** (default): the service resumes when you open the app. Until then Settings may show it as not working.
   - **Reconnect right away**: the accessibility service starts again immediately.
 - Every app that offers an accessibility service is listed and can be turned on or off individually. All apps are on by default.
+- Uses per-feature DexKit resolution with persistent caching, re-analyzing only when the system framework changes so normal startups stay fast and lightweight.
 - Supports Vector hot updates without restarting the device or the system.
 
 The force stop itself still ends the app's process as before.
 
 ## Requirements
 
-- Validated on the Galaxy S26 Ultra (SM-S948Q), Android 17 / One UI 9 (BZI9).
-- Android 15 / One UI 7 and Android 16 / One UI 8 checked with stock ROMs and an emulated service fixture.
+- Samsung Galaxy / One UI running Android 15–17 (API 35 or later).
 - Vector (libxposed API 102).
 
 ## Usage
