@@ -383,12 +383,28 @@
     "notice": "com.google.errorprone:error_prone_annotations:2.15.0\nhttps://github.com/google/error-prone\nCopyright belongs to the respective authors and contributors."
   },
   {
+    "id": "com.google.flatbuffers:flatbuffers-java",
+    "title": "flatbuffers-java",
+    "version": "23.5.26",
+    "license": "Apache-2.0",
+    "asset": "legal/APACHE-2.0.txt",
+    "notice": "com.google.flatbuffers:flatbuffers-java:23.5.26\nhttps://github.com/google/flatbuffers\nCopyright belongs to the respective authors and contributors."
+  },
+  {
     "id": "com.google.guava:listenablefuture",
     "title": "listenablefuture",
     "version": "1.0",
     "license": "Apache-2.0",
     "asset": "legal/APACHE-2.0.txt",
     "notice": "com.google.guava:listenablefuture:1.0\nhttps://github.com/google/guava\nCopyright belongs to the respective authors and contributors."
+  },
+  {
+    "id": "dev.rikka.ndk.thirdparty:cxx",
+    "title": "cxx",
+    "version": "1.2.0",
+    "license": "Apache-2.0",
+    "asset": "legal/APACHE-2.0.txt",
+    "notice": "dev.rikka.ndk.thirdparty:cxx:1.2.0\nhttps://github.com/RikkaW/libcxx-prefab\nCopyright belongs to the respective authors and contributors."
   },
   {
     "id": "io.github.libxposed:interface",
@@ -461,5 +477,13 @@
     "license": "Apache-2.0",
     "asset": "legal/APACHE-2.0.txt",
     "notice": "org.jspecify:jspecify:1.0.0\nhttp://jspecify.org/\nCopyright belongs to the respective authors and contributors."
+  },
+  {
+    "id": "org.luckypray:dexkit",
+    "title": "DexKit",
+    "version": "2.3.0",
+    "license": "Apache-2.0",
+    "asset": "legal/APACHE-2.0.txt",
+    "notice": "org.luckypray:dexkit:2.3.0\nhttps://github.com/LuckyPray/DexKit\nCopyright belongs to the respective authors and contributors."
   }
 ]
