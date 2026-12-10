@@ -13,18 +13,57 @@ android {
         applicationId = "net.ryuya_dev.accessibilitykeeper"
         minSdk = 35
         targetSdk = 37
-        versionCode = 17
-        versionName = "0.1.15"
+        versionCode = 18
+        versionName = "0.1.16"
+        ndk {
+            // Galaxy 実機は 64bit arm64-v8a 専用のため不要 ABI（libdexkit 等）を除外して APK を軽量化
+            abiFilters += "arm64-v8a"
+        }
+    }
+    androidResources {
+        // 自アプリの翻訳ロケールのみを保持し、Material / AndroidX の未使用ロケールを除外
+        localeFilters += listOf("en", "ja")
+    }
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     buildFeatures { buildConfig = true }
     buildTypes {
         release {
             isDebuggable = false
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            vcsInfo { include = false }
+        }
+    }
+    packaging {
+        jniLibs {
+            // Vector / ホストプロセスからの直接ロードおよび 16KiB アライメント維持のため非圧縮配置を強制
+            useLegacyPackaging = false
+        }
+        resources {
+            // libxposed メタデータ (META-INF/xposed/**) と assets/** を残し、不要なメタデータのみ除外
+            excludes +=
+                listOf(
+                    "DebugProbesKt.bin",
+                    "kotlin/**",
+                    "kotlin-tooling-metadata.json",
+                    "META-INF/*.version",
+                    "META-INF/androidx/**",
+                    "META-INF/services/kotlinx.*",
+                    "META-INF/LICENSE*",
+                    "META-INF/NOTICE*",
+                    "META-INF/DEPENDENCIES",
+                    "META-INF/AL2.0",
+                    "META-INF/LGPL2.1",
+                    "META-INF/*.kotlin_module",
+                    "META-INF/com/android/build/gradle/app-metadata.properties",
+                )
         }
     }
     compileOptions {
