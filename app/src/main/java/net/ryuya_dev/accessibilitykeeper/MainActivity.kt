@@ -224,6 +224,7 @@ class MainActivity : AppCompatActivity() {
         )
         apps = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(apps)
+        addMaterialYouCard(content)
         content.addView(
             MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
                 setText(R.string.licenses)
@@ -240,6 +241,7 @@ class MainActivity : AppCompatActivity() {
         )
         val scroll =
             ScrollView(this).apply {
+                id = R.id.settings_scroll
                 addView(
                     content,
                     android.widget.FrameLayout.LayoutParams(

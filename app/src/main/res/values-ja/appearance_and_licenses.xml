@@ -1,0 +1,8 @@
+<resources>
+    <string name="material_you_summary">壁紙の色に合わせたテーマカラーを適用します（オフ時は標準のブルーテーマ）</string>
+    <string name="material_you_unavailable">この端末では利用できないため、標準のブルーテーマを使用します</string>
+    <string name="catalog_summary">このアプリと使用しているオープンソースライブラリ（%1$d 件）</string>
+    <string name="license_copied">コピーしました</string>
+    <string name="legal_license_text">ライセンス本文</string>
+    <string name="legal_notices">帰属・通知</string>
+</resources>
