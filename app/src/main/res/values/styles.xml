@@ -1,19 +1,34 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
   <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
-    <item name="colorPrimary">#326B53</item>
+    <item name="colorPrimary">#2463EB</item>
     <item name="colorOnPrimary">#FFFFFF</item>
-    <item name="colorPrimaryContainer">#B8F2CF</item>
-    <item name="colorOnPrimaryContainer">#0B3824</item>
-    <item name="colorSecondary">#52635A</item>
+    <item name="colorPrimaryContainer">#DCE6FF</item>
+    <item name="colorOnPrimaryContainer">#001A4D</item>
+    <item name="colorSecondary">#535E78</item>
     <item name="colorOnSecondary">#FFFFFF</item>
-    <item name="colorSecondaryContainer">#D5E8DB</item>
-    <item name="colorOnSecondaryContainer">#102119</item>
-    <item name="colorSurface">#F7FBF7</item>
-    <item name="colorOnSurface">#19211B</item>
-    <item name="colorOnSurfaceVariant">#424E46</item>
-    <item name="colorOutline">#727F75</item>
-    <item name="colorOutlineVariant">#C2CEC4</item>
+    <item name="colorSecondaryContainer">#D7E2FF</item>
+    <item name="colorOnSecondaryContainer">#101B32</item>
+    <item name="colorTertiary">#3E6378</item>
+    <item name="colorOnTertiary">#FFFFFF</item>
+    <item name="colorTertiaryContainer">#C2E8FF</item>
+    <item name="colorOnTertiaryContainer">#001E2C</item>
+    <item name="colorError">#BA1A1A</item>
+    <item name="colorOnError">#FFFFFF</item>
+    <item name="colorErrorContainer">#FFDAD6</item>
+    <item name="colorOnErrorContainer">#410002</item>
+    <item name="android:colorBackground">#F8F9FC</item>
+    <item name="colorSurface">#F8F9FC</item>
+    <item name="colorOnSurface">#191C22</item>
+    <item name="colorSurfaceVariant">#E1E4EE</item>
+    <item name="colorOnSurfaceVariant">#444752</item>
+    <item name="colorOutline">#747782</item>
+    <item name="colorOutlineVariant">#C4C6D2</item>
+    <item name="colorSurfaceContainerLowest">#FFFFFF</item>
+    <item name="colorSurfaceContainerLow">#F2F4F9</item>
+    <item name="colorSurfaceContainer">#ECEEF5</item>
+    <item name="colorSurfaceContainerHigh">#E6E9F1</item>
+    <item name="colorSurfaceContainerHighest">#E0E3EC</item>
     <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
   </style>
 </resources>

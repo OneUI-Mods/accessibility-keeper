@@ -2,6 +2,7 @@ package net.ryuya_dev.accessibilitykeeper
 
 import android.app.Application
 import android.content.SharedPreferences
+import com.google.android.material.color.DynamicColors
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 
@@ -11,6 +12,7 @@ import io.github.libxposed.service.XposedServiceHelper
 class ModuleApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        DynamicColors.applyToActivitiesIfAvailable(this)
         XposedServiceHelper.registerListener(
             object : XposedServiceHelper.OnServiceListener {
                 override fun onServiceBind(service: XposedService) {
