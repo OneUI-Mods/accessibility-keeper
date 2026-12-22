@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
+import dev.ryuya.xposedkit.InlineDeoptimizer
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedInterface.ExceptionMode
 import java.lang.ref.WeakReference
@@ -215,6 +216,26 @@ internal class KeeperHooks(
                     }
                 result
             }
+        runCatching { deoptimizeCallers() }
+            .onFailure { error -> Log.w(TAG, "フック対象クラスの最適化解除に失敗しました", error) }
+    }
+
+    /** system_server ではリフレクションだけでフック対象とその呼び出し元を列挙する。 */
+    private fun deoptimizeCallers() {
+        val monitors = runCatching {
+            manager.declaredClasses.filter {
+                it.simpleName.contains("PackageMonitor") ||
+                    it.superclass?.simpleName == "PackageMonitor"
+            }
+        }
+            .getOrDefault(emptyList())
+        val classes =
+            (listOf(manager, serviceConnection, connection) + monitors).distinct().toTypedArray()
+        InlineDeoptimizer.deoptimizeClasses(
+            framework,
+            *classes,
+            onError = { member, error -> Log.w(TAG, "最適化解除に失敗しました: $member", error) },
+        )
     }
 
     private val recent = HashMap<ComponentName, Long>()

@@ -407,6 +407,14 @@
     "notice": "dev.rikka.ndk.thirdparty:cxx:1.2.0\nhttps://github.com/RikkaW/libcxx-prefab\nCopyright belongs to the respective authors and contributors."
   },
   {
+    "id": "dev.ryuya.xposedkit:xposed-runtime-kit",
+    "title": "xposed-runtime-kit",
+    "version": "0.1.0",
+    "license": "MIT",
+    "asset": "legal/PROJECT-MIT.txt",
+    "notice": "dev.ryuya.xposedkit:xposed-runtime-kit:0.1.0\nhttps://github.com/Android-Mods-Tools/xposed-runtime-kit\nCopyright belongs to the respective authors and contributors."
+  },
+  {
     "id": "io.github.libxposed:interface",
     "title": "libxposed interface",
     "version": "102.0.0",
