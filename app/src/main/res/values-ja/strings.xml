@@ -13,6 +13,7 @@
   <string name="licenses">オープンソースライセンス</string>
   <string name="apps_title">アプリ</string>
   <string name="apps_note">初期設定ではすべてオンです。強制終了で通常どおりユーザー補助をオフにしたいアプリは、オフにしてください。</string>
+  <string name="apps_empty">ユーザー補助サービスを提供するアプリが見つかりません。</string>
   <string name="crash_guard_title">ブートループ保護</string>
   <string name="crash_guard_status_waiting">Xposed 接続を待機しています。</string>
   <string name="crash_guard_status_normal">保護有効（正常稼働中）</string>

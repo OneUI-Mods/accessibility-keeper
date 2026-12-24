@@ -36,6 +36,95 @@ class DexFeatureCacheTest {
     }
 
     @Test
+    fun shutdownLeavesUnusedExecutorsUninitializedAndRejectsNewWork() {
+        val jar = temp.newFile("services.jar")
+        DexFeatureCache.cacheFile = File(temp.root, "cache.properties")
+        DexFeatureCache.fingerprintProvider = { "fp" }
+        assertFalse(DexFeatureCache.isBackgroundExecutorActiveForTest())
+        assertFalse(DexFeatureCache.isIpcExecutorActiveForTest())
+        DexFeatureCache.shutdown()
+        DexFeatureCache.shutdown()
+        assertNull(DexFeatureCache.resolve("afterShutdown", jar.path))
+        DexFeatureCache.reportCrashGuardAsync(SystemServerCrashGuard.GuardState())
+        assertNull(DexFeatureCache.getOrCreateIpcExecutor())
+        assertFalse(DexFeatureCache.isBackgroundExecutorActiveForTest())
+        assertFalse(DexFeatureCache.isIpcExecutorActiveForTest())
+    }
+
+    @Test
+    fun shutdownInterruptsRunningWorkersAndDoesNotRecreateThem() {
+        val jar = temp.newFile("services.jar")
+        val started = CountDownLatch(2)
+        val interrupted = CountDownLatch(2)
+        val block = CountDownLatch(1)
+        fun waitForShutdown() {
+            started.countDown()
+            try {
+                block.await(5, TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+                interrupted.countDown()
+            }
+        }
+
+        DexFeatureCache.cacheFile = File(temp.root, "cache.properties")
+        DexFeatureCache.fingerprintProvider = { "fp" }
+        DexFeatureCache.providerInvoker = {
+            waitForShutdown()
+            null
+        }
+        val ipc = checkNotNull(DexFeatureCache.getOrCreateIpcExecutor())
+        ipc.execute { waitForShutdown() }
+        try {
+            assertNull(DexFeatureCache.resolve("active", jar.path))
+            assertTrue(started.await(2, TimeUnit.SECONDS))
+            assertTrue(DexFeatureCache.isBackgroundExecutorActiveForTest())
+            assertTrue(DexFeatureCache.backgroundExecutorAllowsCoreThreadTimeOutForTest())
+            assertTrue(DexFeatureCache.isIpcExecutorActiveForTest())
+            DexFeatureCache.shutdown()
+            assertTrue(interrupted.await(2, TimeUnit.SECONDS))
+            assertTrue(ipc.isShutdown)
+            assertTrue(ipc.awaitTermination(2, TimeUnit.SECONDS))
+            assertFalse(DexFeatureCache.isBackgroundExecutorActiveForTest())
+            assertFalse(DexFeatureCache.isIpcExecutorActiveForTest())
+
+            val submissions = AtomicInteger()
+            DexFeatureCache.backgroundExecutorOverride = Executor { submissions.incrementAndGet() }
+            assertNull(DexFeatureCache.resolve("newFeature", jar.path))
+            DexFeatureCache.reportCrashGuardAsync(SystemServerCrashGuard.GuardState())
+            assertEquals(0, submissions.get())
+            assertNull(DexFeatureCache.getOrCreateIpcExecutor())
+        } finally {
+            block.countDown()
+        }
+    }
+
+    @Test
+    fun queuedResolutionIsSkippedOnShutdownAndCanBeScheduledAfterReset() {
+        val jar = temp.newFile("services.jar")
+        val tasks = mutableListOf<Runnable>()
+        val invocations = AtomicInteger()
+        fun schedule() {
+            DexFeatureCache.cacheFile = File(temp.root, "cache.properties")
+            DexFeatureCache.fingerprintProvider = { "fp" }
+            DexFeatureCache.backgroundExecutorOverride = Executor { tasks += it }
+            DexFeatureCache.providerInvoker = {
+                invocations.incrementAndGet()
+                null
+            }
+            assertNull(DexFeatureCache.resolve("queued", jar.path))
+        }
+        schedule()
+        DexFeatureCache.shutdown()
+        tasks.single().run()
+        assertEquals(0, invocations.get())
+        tasks.clear()
+        DexFeatureCache.resetForTest()
+        schedule()
+        tasks.single().run()
+        assertEquals(1, invocations.get())
+    }
+
+    @Test
     fun buildKeyIncludesSchemaVersionAndBuildFingerprint() {
         val jar = temp.newFile("services.jar").apply { writeText("dummy") }
         val key1 =

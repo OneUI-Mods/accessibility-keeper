@@ -13,6 +13,8 @@
   <string name="licenses">Open-source licenses</string>
   <string name="apps_title">Apps</string>
   <string name="apps_note">All apps are on by default. Turn an app off to let a force stop turn off its accessibility as usual.</string>
+  <string name="apps_empty">No apps with accessibility services found.</string>
+  <string name="app_label_with_package" translatable="false">%1$s (%2$s)</string>
   <string name="crash_guard_title">Bootloop protection</string>
   <string name="crash_guard_status_waiting">Waiting for Xposed connection.</string>
   <string name="crash_guard_status_normal">Protection active (normal).</string>

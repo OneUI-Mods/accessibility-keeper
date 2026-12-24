@@ -16,6 +16,21 @@ class SystemServerCrashGuardTest {
     @get:Rule val temp = TemporaryFolder()
 
     @Test
+    fun schedulerTimesOutWhenIdleAndIgnoresRequestsAfterShutdown() {
+        val guard = SystemServerCrashGuard(stateFile = File(temp.root, "guard.properties"))
+        try {
+            assertTrue(guard.allowsCoreThreadTimeOut)
+            assertFalse(guard.isShutdown)
+            guard.scheduleHealthy()
+        } finally {
+            guard.shutdown()
+        }
+        assertTrue(guard.isShutdown)
+        guard.scheduleHealthy()
+        assertTrue(guard.isShutdown)
+    }
+
+    @Test
     fun blocksAfterThreeConsecutiveIncompleteStartupsWithinWindow() {
         val file = File(temp.root, "guard.properties")
         val now = AtomicLong(1_000_000L)

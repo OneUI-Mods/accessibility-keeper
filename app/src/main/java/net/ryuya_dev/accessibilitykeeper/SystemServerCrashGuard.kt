@@ -9,9 +9,8 @@ import dev.ryuya.xposedkit.CrashGuardPolicy
 import dev.ryuya.xposedkit.CrashGuardState
 import dev.ryuya.xposedkit.CrashGuardStorage
 import java.io.File
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
@@ -55,10 +54,22 @@ internal class SystemServerCrashGuard(
     )
 
     private val lock = Any()
-    private val scheduler: ScheduledExecutorService =
-        Executors.newSingleThreadScheduledExecutor { task ->
-            Thread(task, "AccessibilityKeeperCrashGuard").apply { isDaemon = true }
-        }
+    private val scheduler =
+        ScheduledThreadPoolExecutor(1) { task ->
+                Thread(task, "AccessibilityKeeperCrashGuard").apply { isDaemon = true }
+            }
+            .apply {
+                setKeepAliveTime(10L, TimeUnit.SECONDS)
+                allowCoreThreadTimeOut(true)
+                removeOnCancelPolicy = true
+            }
+
+    internal val isShutdown: Boolean
+        get() = scheduler.isShutdown
+
+    internal val allowsCoreThreadTimeOut: Boolean
+        get() = scheduler.allowsCoreThreadTimeOut()
+
     private var scheduledHealthy: ScheduledFuture<*>? = null
     private var generation: Long = 0L
     private var lastState: GuardState? = null
@@ -156,6 +167,7 @@ internal class SystemServerCrashGuard(
     /** 起動安定確認後に markHealthy() を実行するバックグラウンド遅延タスクを予約する。 */
     fun scheduleHealthy() {
         synchronized(lock) {
+            if (scheduler.isShutdown) return
             cancelScheduledHealthyLocked()
             val expectedGeneration = generation
             scheduledHealthy =
@@ -179,8 +191,10 @@ internal class SystemServerCrashGuard(
 
     /** スケジューラを停止する（テストや終了時の後始末用）。 */
     fun shutdown() {
-        synchronized(lock) { cancelScheduledHealthyLocked() }
-        scheduler.shutdownNow()
+        synchronized(lock) {
+            cancelScheduledHealthyLocked()
+            scheduler.shutdownNow()
+        }
     }
 
     private fun markHealthyInternal(expectedGeneration: Long?) {

@@ -1,6 +1,11 @@
 package net.ryuya_dev.accessibilitykeeper
 
+import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -25,6 +30,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var modes: RadioGroup
     private lateinit var apps: LinearLayout
     private val appSwitches = mutableMapOf<String, MaterialSwitch>()
+    private var appsLoadGeneration = 0
+    private var updatingUi = false
     private val ioExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "AccessibilityKeeperUiIo").apply { isDaemon = true }
     }
@@ -39,6 +46,21 @@ class MainActivity : AppCompatActivity() {
             setText(resource)
             setTextAppearance(style)
         }
+
+    private fun settingsCard(bottomPadding: Int) =
+        MaterialCardView(this, null, com.google.android.material.R.attr.materialCardViewFilledStyle)
+            .apply {
+                radius = dp(24).toFloat()
+                strokeWidth = 0
+                cardElevation = 0f
+                setContentPadding(dp(16), dp(8), dp(16), dp(bottomPadding))
+                layoutParams =
+                    LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { topMargin = dp(12) }
+            }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -131,38 +153,17 @@ class MainActivity : AppCompatActivity() {
         guardCard.addView(guardInner)
         content.addView(guardCard)
 
-        val card =
-            MaterialCardView(
-                    this,
-                    null,
-                    com.google.android.material.R.attr.materialCardViewFilledStyle,
-                )
-                .apply {
-                    radius = dp(24).toFloat()
-                    strokeWidth = 0
-                    cardElevation = 0f
-                    setContentPadding(dp(16), dp(8), dp(16), dp(16))
-                    layoutParams =
-                        LinearLayout.LayoutParams(
-                                LinearLayout.LayoutParams.MATCH_PARENT,
-                                LinearLayout.LayoutParams.WRAP_CONTENT,
-                            )
-                            .apply { topMargin = dp(12) }
-                }
+        val card = settingsCard(bottomPadding = 16)
         val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         enabled =
             MaterialSwitch(this).apply {
                 setText(R.string.keep_permission)
                 minHeight = dp(56)
                 setOnCheckedChangeListener { _, checked ->
-                    ModuleApplication.settings
-                        ?.edit()
-                        ?.putBoolean(KeeperHooks.KEY_ENABLED, checked)
-                        ?.apply()
-                    modes.isEnabled = checked
-                    for (index in 0 until modes.childCount) {
-                        modes.getChildAt(index).isEnabled = checked
-                    }
+                    if (updatingUi) return@setOnCheckedChangeListener
+                    val settings = ModuleApplication.settings
+                    settings?.edit()?.putBoolean(KeeperHooks.KEY_ENABLED, checked)?.apply()
+                    setOptionsEnabled(settings != null && checked)
                 }
             }
         inner.addView(enabled)
@@ -190,6 +191,7 @@ class MainActivity : AppCompatActivity() {
                     },
                 )
                 setOnCheckedChangeListener { _, checked ->
+                    if (updatingUi) return@setOnCheckedChangeListener
                     ModuleApplication.settings
                         ?.edit()
                         ?.putBoolean(KeeperHooks.KEY_RECONNECT, checked == R.id.mode_reconnect)
@@ -271,10 +273,12 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         ModuleApplication.listeners += refresh
+        loadApps()
         show()
     }
 
     override fun onStop() {
+        appsLoadGeneration++
         ModuleApplication.listeners -= refresh
         super.onStop()
     }
@@ -282,6 +286,104 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         ioExecutor.shutdownNow()
         super.onDestroy()
+    }
+
+    /** パッケージ照会とアプリ名の取得は画面描画を妨げないように別スレッドで行う。 */
+    private fun loadApps() {
+        val generation = ++appsLoadGeneration
+        ioExecutor.execute {
+            val items = runCatching {
+                val pm = packageManager
+                val services =
+                    pm.queryIntentServices(
+                        Intent(AccessibilityService.SERVICE_INTERFACE),
+                        PackageManager.ResolveInfoFlags.of(0L),
+                    )
+                ExcludedAppsStore.deduplicateAndSort(
+                    services.mapNotNull { result ->
+                        val service = result.serviceInfo ?: return@mapNotNull null
+                        val name = service.packageName ?: return@mapNotNull null
+                        val label = runCatching {
+                            service.applicationInfo?.loadLabel(pm)?.toString().orEmpty()
+                        }
+                            .getOrDefault(name)
+                        AccessibilityAppItem(name, label)
+                    },
+                )
+            }
+                .onFailure { Log.w(KeeperHooks.TAG, "ユーザー補助アプリの取得に失敗しました", it) }
+                .getOrDefault(emptyList())
+            runOnUiThread {
+                if (generation != appsLoadGeneration || isFinishing || isDestroyed)
+                    return@runOnUiThread
+                renderApps(items)
+            }
+        }
+    }
+
+    private fun renderApps(items: List<AccessibilityAppItem>) {
+        apps.removeAllViews()
+        appSwitches.clear()
+        if (items.isEmpty()) {
+            apps.addView(
+                text(
+                        R.string.apps_empty,
+                        com.google.android.material.R.style.TextAppearance_Material3_BodyMedium,
+                    )
+                    .apply { setPadding(0, dp(12), 0, 0) },
+            )
+            return
+        }
+        val labelCounts = items.groupingBy { it.label }.eachCount()
+        val card = settingsCard(bottomPadding = 8)
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (item in items) {
+            val switch =
+                MaterialSwitch(this).apply {
+                    text =
+                        if (labelCounts.getValue(item.label) > 1) {
+                            getString(R.string.app_label_with_package, item.label, item.packageName)
+                        } else item.label
+                    minHeight = dp(56)
+                    layoutParams =
+                        LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                    setOnCheckedChangeListener { _, checked ->
+                        if (updatingUi) return@setOnCheckedChangeListener
+                        runCatching {
+                            ModuleApplication.settings?.let {
+                                ExcludedAppsStore.setAppKept(it, item.packageName, checked)
+                            }
+                        }
+                            .onFailure {
+                                Log.w(KeeperHooks.TAG, "アプリの除外設定を保存できませんでした", it)
+                                show()
+                            }
+                    }
+                }
+            appSwitches[item.packageName] = switch
+            rows.addView(switch)
+        }
+        card.addView(rows)
+        apps.addView(card)
+        show()
+    }
+
+    private fun setOptionsEnabled(available: Boolean) {
+        modes.isEnabled = available
+        for (index in 0 until modes.childCount) {
+            modes.getChildAt(index).isEnabled = available
+        }
+        appSwitches.values.forEach { it.isEnabled = available }
+    }
+
+    private fun syncAppSwitches(settings: SharedPreferences?) {
+        val excluded = ExcludedAppsStore.readExcluded(settings)
+        for ((packageName, switch) in appSwitches) {
+            switch.isChecked = ExcludedAppsStore.isKept(excluded, packageName)
+        }
     }
 
     /** RemotePreferences の resetEpoch を同期 commit() で更新し、CrashGuard の手動解除を要求する。 */
@@ -312,16 +414,20 @@ class MainActivity : AppCompatActivity() {
         val settings = ModuleApplication.settings
         status.setText(if (settings == null) R.string.status_waiting else R.string.status_ready)
         val on = settings?.getBoolean(KeeperHooks.KEY_ENABLED, true) ?: true
-        enabled.isEnabled = settings != null
-        enabled.isChecked = on
-        modes.check(
-            if (settings?.getBoolean(KeeperHooks.KEY_RECONNECT, false) == true) R.id.mode_reconnect
-            else R.id.mode_wait,
-        )
-        for (index in 0 until modes.childCount) {
-            modes.getChildAt(index).isEnabled = settings != null && on
+        updatingUi = true
+        try {
+            enabled.isEnabled = settings != null
+            enabled.isChecked = on
+            modes.check(
+                if (settings?.getBoolean(KeeperHooks.KEY_RECONNECT, false) == true)
+                    R.id.mode_reconnect
+                else R.id.mode_wait,
+            )
+            syncAppSwitches(settings)
+            setOptionsEnabled(settings != null && on)
+        } finally {
+            updatingUi = false
         }
-        modes.visibility = View.VISIBLE
 
         resetGuardButton.isEnabled = settings != null && !resettingGuard
         guardStatus.text =
