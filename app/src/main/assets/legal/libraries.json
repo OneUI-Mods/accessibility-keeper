@@ -409,10 +409,10 @@
   {
     "id": "dev.ryuya.xposedkit:xposed-runtime-kit",
     "title": "xposed-runtime-kit",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "license": "MIT",
     "asset": "legal/PROJECT-MIT.txt",
-    "notice": "dev.ryuya.xposedkit:xposed-runtime-kit:0.2.0\nhttps://github.com/Android-Mods-Tools/xposed-runtime-kit\nCopyright belongs to the respective authors and contributors."
+    "notice": "dev.ryuya.xposedkit:xposed-runtime-kit:0.2.1\nhttps://github.com/Android-Mods-Tools/xposed-runtime-kit\nCopyright belongs to the respective authors and contributors."
   },
   {
     "id": "io.github.libxposed:interface",
@@ -449,10 +449,10 @@
   {
     "id": "org.jetbrains.kotlin:kotlin-stdlib",
     "title": "kotlin-stdlib",
-    "version": "2.4.21",
+    "version": "2.5.0",
     "license": "Apache 2.0, BSD 3-Clause, Boost 1.0",
-    "asset": "legal/KOTLIN-2.4.21.txt",
-    "notice": "org.jetbrains.kotlin:kotlin-stdlib:2.4.21\nhttps://kotlinlang.org/\nCopyright belongs to the respective authors and contributors."
+    "asset": "legal/KOTLIN-2.5.0.txt",
+    "notice": "org.jetbrains.kotlin:kotlin-stdlib:2.5.0\nhttps://kotlinlang.org/\nCopyright belongs to the respective authors and contributors."
   },
   {
     "id": "org.jetbrains.kotlinx:kotlinx-coroutines-android",
@@ -489,9 +489,9 @@
   {
     "id": "org.luckypray:dexkit",
     "title": "DexKit",
-    "version": "2.3.0",
+    "version": "2.3.1",
     "license": "Apache-2.0",
     "asset": "legal/APACHE-2.0.txt",
-    "notice": "org.luckypray:dexkit:2.3.0\nhttps://github.com/LuckyPray/DexKit\nCopyright belongs to the respective authors and contributors."
+    "notice": "org.luckypray:dexkit:2.3.1\nhttps://github.com/LuckyPray/DexKit\nCopyright belongs to the respective authors and contributors."
   }
 ]
