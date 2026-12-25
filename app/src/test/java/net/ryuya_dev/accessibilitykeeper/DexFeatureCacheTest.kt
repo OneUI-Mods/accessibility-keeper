@@ -255,4 +255,143 @@ class DexFeatureCacheTest {
         assertEquals(1, backgroundTasks.get())
         assertTrue(diskFile.isFile)
     }
+
+    @Test
+    fun twoFeaturesShareOneWriteAndIdenticalRemoteHitsSkipItEntirely() {
+        val jar = temp.newFile("services.jar")
+        val cache = File(temp.root, "cache.properties")
+        val tasks = mutableListOf<Runnable>()
+        val remote = InMemorySharedPreferences()
+        val features = AccessibilityDexResolvers.features
+        fun configure() {
+            DexFeatureCache.cacheFile = cache
+            DexFeatureCache.fingerprintProvider = { "fp" }
+            DexFeatureCache.configureRemote(remote)
+            DexFeatureCache.backgroundExecutorOverride = Executor { tasks.add(it) }
+        }
+        configure()
+        val entries = features.associate { feature ->
+            val key = DexFeatureCache.buildKey(feature, jar)
+            val bindings = mapOf("target" to feature)
+            remote.edit().putString(key, DexFeatureCache.encode(true, bindings)).commit()
+            key to DexFeatureCache.CachedEntry(true, bindings)
+        }
+        val lookup = DexFeatureCache.lookup(features, jar.path)
+        assertEquals(features, lookup.cached.keys)
+        lookup.schedule()
+        tasks.single().run()
+        tasks.clear()
+        for ((key, entry) in entries) assertEquals(entry, DexFeatureCache.readDisk(key))
+
+        val originalTime = 1_600_000_000_000L
+        assertTrue(cache.setLastModified(originalTime))
+        var replaceCount = 0
+        DexFeatureCache.writeDisk(entries) { replaceCount++ }
+        assertEquals(0, replaceCount)
+        assertEquals(originalTime, cache.lastModified())
+
+        DexFeatureCache.resetForTest()
+        configure()
+        val second = DexFeatureCache.lookup(features, jar.path)
+        second.schedule()
+        assertEquals(lookup.cached, second.cached)
+        assertTrue(tasks.isEmpty())
+        assertEquals(originalTime, cache.lastModified())
+    }
+
+    @Test
+    fun retirementBeforeRenamePreservesNewGenerationAndCleansUniqueTempFile() {
+        val file = File(temp.root, "cache.properties")
+        DexFeatureCache.cacheFile = file
+        val key = "force|s3|24"
+        val entries = mapOf(key to DexFeatureCache.CachedEntry(true, mapOf("manager" to "old")))
+        val paths = mutableListOf<File>()
+        DexFeatureCache.writeDisk(entries) { paths.add(it) }
+        DexFeatureCache.writeDisk(mapOf(key to DexFeatureCache.CachedEntry(false, emptyMap()))) {
+            paths.add(it)
+            DexFeatureCache.shutdown()
+            file.writeText("new-generation")
+        }
+        assertEquals(2, paths.distinct().size)
+        assertTrue(paths.none { it.exists() || it.name == "cache.properties.tmp" })
+        assertEquals("new-generation", file.readText())
+        DexFeatureCache.writeDisk(entries)
+        assertEquals("new-generation", file.readText())
+    }
+
+    @Test
+    fun asynchronousResolutionReturnsOnlyFreshBindingsAndCachesMissingResults() {
+        val jar = temp.newFile("services.jar")
+        val tasks = mutableListOf<Runnable>()
+        val features = AccessibilityDexResolvers.features
+        val hit = AccessibilityDexResolvers.FEATURE_BINDER_DIED
+        DexFeatureCache.cacheFile = File(temp.root, "cache.properties")
+        DexFeatureCache.fingerprintProvider = { "fp" }
+        DexFeatureCache.backgroundExecutorOverride = Executor { tasks.add(it) }
+        val bindings = mapOf("serviceConnection" to "a.Service")
+        DexFeatureCache.providerInvoker = { feature ->
+            if (feature == hit) DexFeatureCache.CachedEntry(true, bindings)
+            else DexFeatureCache.CachedEntry(false, emptyMap())
+        }
+        val resolved = mutableListOf<Map<String, Map<String, String>>>()
+        DexFeatureCache.lookup(features, jar.path).schedule { resolved += it }
+        assertTrue(resolved.isEmpty())
+        tasks.single().run()
+        assertEquals(listOf(mapOf(hit to bindings)), resolved)
+        val second = DexFeatureCache.lookup(features, jar.path)
+        second.schedule()
+        assertEquals(mapOf(hit to bindings), second.cached)
+        assertEquals(1, tasks.size)
+        for (feature in features) {
+            val key = DexFeatureCache.buildKey(feature, jar)
+            assertEquals(feature == hit, DexFeatureCache.readDisk(key)?.ready)
+        }
+    }
+
+    @Test
+    fun callerCacheRequiresExactTargetAndValidDescriptorsAcrossDiskEncoding() {
+        val target = "Lexample/Service;->binderDied()V"
+        val callers = listOf("Lexample/Service;->disconnect()V", "Lexample/Other;->notify(I)V")
+        val raw =
+            mapOf(
+                "serviceConnection" to "example.Service",
+                "sig" to target,
+                "0" to callers.first(),
+                "1" to callers.last(),
+            )
+        val entry = checkNotNull(DexFeatureCache.decode(DexFeatureCache.encode(true, raw)))
+        assertEquals(callers, AccessibilityDexResolvers.callers(entry.bindings, target))
+        assertTrue(
+            AccessibilityDexResolvers.callers(entry.bindings, "Lother/Service;->binderDied()V")
+                .isEmpty(),
+        )
+        assertTrue(AccessibilityDexResolvers.callers(raw + ("1" to "invalid"), target).isEmpty())
+        assertTrue(AccessibilityDexResolvers.callers(raw - "0", target).isEmpty())
+    }
+
+    @Test
+    fun retiringBusyIpcWorkerTimesOutThenCanBeVerifiedAgain() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val interrupted = CountDownLatch(1)
+        val executor = checkNotNull(DexFeatureCache.getOrCreateIpcExecutor())
+        executor.execute {
+            started.countDown()
+            try {
+                release.await(5, TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+                interrupted.countDown()
+                release.await(5, TimeUnit.SECONDS)
+            }
+        }
+        try {
+            assertTrue(started.await(2, TimeUnit.SECONDS))
+            DexFeatureCache.shutdown()
+            assertTrue(interrupted.await(2, TimeUnit.SECONDS))
+            assertFalse(DexFeatureCache.awaitRetire(RetirementDeadline(10)))
+        } finally {
+            release.countDown()
+        }
+        assertTrue(DexFeatureCache.awaitRetire(RetirementDeadline()))
+    }
 }

@@ -7,9 +7,7 @@ import com.google.android.material.color.DynamicColorsOptions
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 
-/**
- * Receives the framework's binder; settings are shared with system_server as remote preferences.
- */
+/** フレームワークの Binder を受け取り、リモート設定を system_server と共有する。 */
 class ModuleApplication : Application() {
     override fun onCreate() {
         super.onCreate()
@@ -38,6 +36,9 @@ class ModuleApplication : Application() {
     companion object {
         @Volatile private var current: XposedService? = null
         val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
+        val isConnected: Boolean
+            get() = current != null
 
         val settings: SharedPreferences?
             get() = current?.let {

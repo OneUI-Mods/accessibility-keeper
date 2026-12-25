@@ -1,22 +1,19 @@
 package net.ryuya_dev.accessibilitykeeper
 
 import android.content.ComponentName
+import android.os.Bundle
 import android.util.Log
-import dev.ryuya.xposedkit.CancelHandle
 import dev.ryuya.xposedkit.HotReloadGate
 import dev.ryuya.xposedkit.PendingOldHooks
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.HotReloadedParam
 import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
-import java.util.Collections
 
 /** system_server にのみロードされる Xposed エントリーポイント。 */
 class HookEntry : XposedModule() {
     private val crashGuard =
-        SystemServerCrashGuard(
-            onStateReported = { state -> DexFeatureCache.reportCrashGuardAsync(state) },
-        )
+        SystemServerCrashGuard(onStateReported = DexFeatureCache::reportCrashGuardAsync)
     private val hotReloadGate = HotReloadGate { error ->
         Log.w(KeeperHooks.TAG, "ホットリロード退避処理で例外が発生しました", error)
     }
@@ -24,37 +21,40 @@ class HookEntry : XposedModule() {
         Log.w(KeeperHooks.TAG, "旧世代フックの解除に失敗しました", error)
     }
     private var hooks: KeeperHooks? = null
+    private var inheritedState: Array<*>? = null
+    @Volatile private var savedState: Array<*>? = null
     @Volatile private var loader: ClassLoader? = null
 
     init {
-        // フックが未登録でも、退避時には旧フック、保護タイマー、報告先の順に停止する。
+        // 先にすべての停止を要求し、ゲートの書き込みロックが外れた後で終了を確認する。
         hotReloadGate.addRetireAction { DexFeatureCache.shutdown() }
         hotReloadGate.addRetireAction { crashGuard.shutdown() }
         hotReloadGate.addRetireAction { pendingOldHooks.unhookAll() }
+        hotReloadGate.addRetireAction { hooks?.close() }
+        hotReloadGate.addRequiredRetireAction {
+            val deadline = RetirementDeadline()
+            val stopped =
+                hooks?.awaitRetire(deadline) != false &&
+                    crashGuard.awaitRetire(deadline) &&
+                    DexFeatureCache.awaitRetire(deadline)
+            if (stopped) hooks = null else Log.w(KeeperHooks.TAG, "旧世代のワーカー終了を確認できませんでした")
+            stopped
+        }
     }
 
     override fun onSystemServerStarting(param: SystemServerStartingParam) {
-        start(
-            classLoader = param.classLoader,
-            waiting = Collections.synchronizedSet(HashSet()),
-            manager = null,
-            isHotReload = false,
-        )
+        start(param.classLoader, null)
     }
 
-    private fun start(
-        classLoader: ClassLoader,
-        waiting: MutableSet<ComponentName>,
-        manager: Any?,
-        isHotReload: Boolean,
-    ) {
-        var installed: KeeperHooks? = null
-        var retireHandle: CancelHandle? = null
+    private fun start(classLoader: ClassLoader, previous: Array<*>?) {
+        inheritedState = previous
         try {
             val settings = runCatching { getRemotePreferences(KeeperHooks.GROUP) }.getOrNull()
-            val resetEpoch = SystemServerCrashGuard.readResetEpoch(settings)
             val attempt =
-                crashGuard.beginAttempt(resetEpoch = resetEpoch, isHotReload = isHotReload)
+                crashGuard.beginAttempt(
+                    resetEpoch = SystemServerCrashGuard.readResetEpoch(settings),
+                    isHotReload = previous != null,
+                )
             if (!attempt.allowed) {
                 Log.w(
                     KeeperHooks.TAG,
@@ -62,34 +62,29 @@ class HookEntry : XposedModule() {
                 )
                 return
             }
-
             DexFeatureCache.configureRemote(
                 runCatching { getRemotePreferences(DexFeatureCache.REMOTE_GROUP) }.getOrNull(),
             )
             val resolvedSettings = settings ?: getRemotePreferences(KeeperHooks.GROUP)
-            installed = KeeperHooks(this, classLoader, resolvedSettings, waiting, hotReloadGate)
-            if (manager != null && !installed.isManager(manager)) {
-                Log.w(KeeperHooks.TAG, "退避されたユーザー補助マネージャーの型が不正です")
-                installed.close()
-                crashGuard.markHealthy()
-                return
-            }
-            installed.install()
-            installed.resume(manager)
+            val installed = KeeperHooks(this, classLoader, resolvedSettings, hotReloadGate)
             hooks = installed
-            retireHandle = hotReloadGate.addRetireAction { installed.close() }
+            val manager = previous?.get(2)
+            require(manager == null || installed.isManager(manager)) { "退避されたユーザー補助マネージャーの型が不正です" }
+            installed.install()
+            if (previous != null) installed.resume(manager, previous[1])
+            inheritedState = null
+            crashGuard.reportInstallation(installed = true)
             crashGuard.scheduleHealthy()
             Log.i(KeeperHooks.TAG, "READY build=${BuildConfig.VERSION_CODE}")
-            if (isHotReload) {
+            if (previous != null) {
                 Log.i(
                     KeeperHooks.TAG,
                     "ONEUI_MODS_HOT_RELOAD package=${BuildConfig.APPLICATION_ID} version=${BuildConfig.VERSION_CODE} pid=${android.os.Process.myPid()}",
                 )
             }
         } catch (error: Throwable) {
-            retireHandle?.cancel()
-            installed?.close()
-            hooks = null
+            hooks?.close()
+            crashGuard.reportInstallation(installed = false)
             if (error is ReflectiveOperationException) crashGuard.markHealthy()
             Log.e(KeeperHooks.TAG, "UNSUPPORTED", error)
         } finally {
@@ -101,14 +96,19 @@ class HookEntry : XposedModule() {
     override fun onHotReloading(param: HotReloadingParam): Boolean {
         val classLoader = loader ?: return false
         return try {
+            // 終了待ちの再試行では保存処理が再実行されないので、同じ状態を新しい引数へ渡す。
+            if (hotReloadGate.isRetired) savedState?.let { param.setSavedInstanceState(it) }
             hotReloadGate.tryRetire {
                 val current = hooks
-                val savedWaiting =
-                    current?.waiting ?: Collections.synchronizedSet(HashSet<ComponentName>())
-                param.setSavedInstanceState(
-                    arrayOf(classLoader, savedWaiting, current?.managerInstance),
-                )
-                hooks = null
+                val state =
+                    inheritedState
+                        ?: arrayOf(
+                            classLoader,
+                            waitingBundle(current?.savedWaiting().orEmpty()),
+                            current?.managerInstance,
+                        )
+                param.setSavedInstanceState(state)
+                savedState = state
             }
         } catch (error: Throwable) {
             Log.w(KeeperHooks.TAG, "ホットリロード用の状態を保存できませんでした", error)
@@ -116,31 +116,25 @@ class HookEntry : XposedModule() {
         }
     }
 
+    /** クラスローダーをまたぐ待機情報には Android 標準型だけを使用する。 */
+    private fun waitingBundle(waiting: Map<Int, Set<ComponentName>>): Bundle =
+        Bundle().apply {
+            for ((user, names) in waiting) putParcelableArrayList(user.toString(), ArrayList(names))
+        }
+
     override fun onHotReloaded(param: HotReloadedParam) {
+        if (!param.isSystemServer) return
         pendingOldHooks.track(param.oldHookHandles)
         pendingOldHooks.unhookAfter {
             try {
                 val state = param.savedInstanceState as? Array<*>
                 val classLoader = state?.getOrNull(0) as? ClassLoader
-                val savedWaiting = state?.getOrNull(1) as? Set<*>
-                if (
-                    state == null || state.size != 3 || classLoader == null || savedWaiting == null
-                ) {
-                    Log.w(KeeperHooks.TAG, "ホットリロードの退避状態の型または要素数が不正です")
-                    return
+                require(state != null && state.size == 3 && classLoader != null) {
+                    "ホットリロードの退避状態の型または要素数が不正です"
                 }
-                val waiting = Collections.synchronizedSet(HashSet<ComponentName>())
-                synchronized(savedWaiting) {
-                    for (component in savedWaiting) {
-                        if (component !is ComponentName) {
-                            Log.w(KeeperHooks.TAG, "退避された待機サービスの型が不正です")
-                            return
-                        }
-                        waiting.add(component)
-                    }
-                }
-                start(classLoader, waiting, state[2], isHotReload = true)
+                start(classLoader, state)
             } catch (error: Throwable) {
+                crashGuard.reportInstallation(installed = false)
                 Log.w(KeeperHooks.TAG, "ホットリロードの退避状態を復元できませんでした", error)
             }
         }

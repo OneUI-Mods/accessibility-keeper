@@ -4,11 +4,13 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Log
 import dev.ryuya.xposedkit.CrashGuardPolicy
 import dev.ryuya.xposedkit.CrashGuardState
 import dev.ryuya.xposedkit.CrashGuardStorage
 import java.io.File
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -44,7 +46,15 @@ internal class SystemServerCrashGuard(
         val failures: Int = 0,
         val windowStartMs: Long = 0L,
         val blocked: Boolean = false,
+        val hookStatus: HookStatus = HookStatus.UNKNOWN,
     )
+
+    internal enum class HookStatus {
+        UNKNOWN,
+        INSTALLED,
+        FAILED,
+        SUPPRESSED,
+    }
 
     /** 起動試行時の判定結果。 */
     internal data class AttemptResult(
@@ -164,6 +174,20 @@ internal class SystemServerCrashGuard(
         }
     }
 
+    /** 起動の安定判定とフック登録は別に記録する。登録前は成功を報告しない。 */
+    fun reportInstallation(installed: Boolean) {
+        val updated =
+            synchronized(lock) {
+                if (scheduler.isShutdown) return
+                val previous = lastState ?: GuardState(moduleVersion, fingerprintProvider())
+                if (previous.blocked) return
+                previous
+                    .copy(hookStatus = if (installed) HookStatus.INSTALLED else HookStatus.FAILED)
+                    .also { lastState = it }
+            }
+        notifyReported(updated)
+    }
+
     /** 起動安定確認後に markHealthy() を実行するバックグラウンド遅延タスクを予約する。 */
     fun scheduleHealthy() {
         synchronized(lock) {
@@ -171,11 +195,16 @@ internal class SystemServerCrashGuard(
             cancelScheduledHealthyLocked()
             val expectedGeneration = generation
             scheduledHealthy =
-                scheduler.schedule(
-                    { markHealthyInternal(expectedGeneration) },
-                    healthyDelayMs,
-                    TimeUnit.MILLISECONDS,
-                )
+                try {
+                    scheduler.schedule(
+                        { markHealthyInternal(expectedGeneration) },
+                        healthyDelayMs,
+                        TimeUnit.MILLISECONDS,
+                    )
+                } catch (error: RejectedExecutionException) {
+                    if (!scheduler.isShutdown) throw error
+                    null
+                }
         }
     }
 
@@ -189,18 +218,20 @@ internal class SystemServerCrashGuard(
         markHealthyInternal(expectedGeneration = null)
     }
 
-    /** スケジューラを停止する（テストや終了時の後始末用）。 */
+    /** 保存中のワーカーが保護状態のロックを持っていても、停止要求を遅らせない。 */
     fun shutdown() {
-        synchronized(lock) {
-            cancelScheduledHealthyLocked()
-            scheduler.shutdownNow()
-        }
+        scheduler.shutdownNow()
     }
+
+    fun awaitRetire(deadline: RetirementDeadline): Boolean = deadline.await(scheduler)
 
     private fun markHealthyInternal(expectedGeneration: Long?) {
         val updated =
             synchronized(lock) {
-                if (expectedGeneration != null && expectedGeneration != generation) {
+                if (
+                    scheduler.isShutdown ||
+                        (expectedGeneration != null && expectedGeneration != generation)
+                ) {
                     return
                 }
                 scheduledHealthy = null
@@ -213,7 +244,12 @@ internal class SystemServerCrashGuard(
                         effectiveEpoch,
                     )
                 saveLocked(nextKit)
-                val healthy = nextKit.toGuardState()
+                val healthy =
+                    nextKit
+                        .toGuardState()
+                        .copy(
+                            hookStatus = lastState?.hookStatus ?: HookStatus.UNKNOWN,
+                        )
                 lastState = healthy
                 logInfo("CRASH_GUARD_HEALTHY version=$moduleVersion")
                 healthy
@@ -247,6 +283,7 @@ internal class SystemServerCrashGuard(
             failures = failures,
             windowStartMs = if (failures > 0) windowStartAtMs else 0L,
             blocked = blocked,
+            hookStatus = if (blocked) HookStatus.SUPPRESSED else HookStatus.UNKNOWN,
         )
     }
 
@@ -258,7 +295,7 @@ internal class SystemServerCrashGuard(
             stateFile,
             state,
             signatureKey = PROP_FINGERPRINT,
-            comment = "AccessibilityKeeper SystemServer CrashGuard",
+            comment = "AccessibilityKeeper の起動保護",
             onWarn = logWarn,
         )
 
@@ -299,47 +336,63 @@ internal class SystemServerCrashGuard(
         internal fun toReportBundle(state: GuardState): Bundle =
             Bundle().apply {
                 putBoolean(DexKitProvider.KEY_GUARD_BLOCKED, state.blocked)
+                putString(DexKitProvider.KEY_HOOK_STATUS, state.hookStatus.name)
                 putInt(DexKitProvider.KEY_GUARD_FAILURES, state.failures)
                 putInt(DexKitProvider.KEY_GUARD_MODULE_VERSION, state.moduleVersion)
                 putString(DexKitProvider.KEY_GUARD_FINGERPRINT, state.fingerprint)
                 putLong(DexKitProvider.KEY_GUARD_RESET_EPOCH, state.resetEpoch)
             }
 
-        /** アプリ側 UI 表示用に DE ストレージへ保存された保護状態を読み取る。 */
+        internal fun bootCount(context: Context): Int = runCatching {
+            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+        }
+            .getOrDefault(-1)
+
+        /** 前回起動や別ビルドの報告を今回のフック稼働状態として扱わない。 */
         internal fun readReportedStatus(
-            context: Context,
-            currentResetEpoch: Long,
+            prefs: SharedPreferences,
+            currentResetEpoch: Long?,
+            bootCount: Int,
             moduleVersion: Int = BuildConfig.VERSION_CODE,
             fingerprint: String = currentFingerprint(),
-        ): ReportedStatus {
-            val prefs = DexKitProvider.guardStatusPrefs(context)
-            val hasReport = prefs.getBoolean(DexKitProvider.PREF_GUARD_HAS_REPORT, false)
-            if (!hasReport) return ReportedStatus.UNKNOWN
-            val reportedVersion = prefs.getInt(DexKitProvider.PREF_GUARD_MODULE_VERSION, -1)
-            val reportedFingerprint =
-                prefs.getString(DexKitProvider.PREF_GUARD_FINGERPRINT, null).orEmpty()
-            val reportedEpoch = prefs.getLong(DexKitProvider.PREF_GUARD_RESET_EPOCH, 0L)
-            if (reportedVersion != moduleVersion || reportedFingerprint != fingerprint) {
-                return ReportedStatus.UNKNOWN
+        ): StatusReport {
+            if (
+                !prefs.getBoolean(DexKitProvider.PREF_GUARD_HAS_REPORT, false) ||
+                    bootCount < 0 ||
+                    prefs.getInt(DexKitProvider.PREF_BOOT_COUNT, -1) != bootCount ||
+                    prefs.getInt(DexKitProvider.PREF_GUARD_MODULE_VERSION, -1) != moduleVersion ||
+                    prefs.getString(DexKitProvider.PREF_GUARD_FINGERPRINT, null) != fingerprint
+            ) {
+                return StatusReport()
             }
-            if (currentResetEpoch > reportedEpoch) {
-                return ReportedStatus.RESET_PENDING
+            val epoch = prefs.getLong(DexKitProvider.PREF_GUARD_RESET_EPOCH, 0L)
+            if (currentResetEpoch != null && currentResetEpoch != epoch) {
+                return StatusReport(guard = ReportedStatus.RESET_PENDING)
             }
-            val blocked = prefs.getBoolean(DexKitProvider.PREF_GUARD_BLOCKED, false)
-            val failures = prefs.getInt(DexKitProvider.PREF_GUARD_FAILURES, 0)
-            return if (blocked) {
-                ReportedStatus.Blocked(failures)
-            } else {
-                ReportedStatus.Healthy
+            if (prefs.getBoolean(DexKitProvider.PREF_GUARD_BLOCKED, false)) {
+                val failures = prefs.getInt(DexKitProvider.PREF_GUARD_FAILURES, 0)
+                return StatusReport(HookStatus.SUPPRESSED, ReportedStatus.Blocked(failures))
             }
+            val hook =
+                when (prefs.getString(DexKitProvider.KEY_HOOK_STATUS, null)) {
+                    HookStatus.INSTALLED.name -> HookStatus.INSTALLED
+                    HookStatus.FAILED.name -> HookStatus.FAILED
+                    else -> HookStatus.UNKNOWN
+                }
+            return StatusReport(hook, ReportedStatus.Allowed)
         }
     }
+
+    internal data class StatusReport(
+        val hook: HookStatus = HookStatus.UNKNOWN,
+        val guard: ReportedStatus = ReportedStatus.UNKNOWN,
+    )
 
     /** アプリ UI 向けの保護状態表現。 */
     internal sealed interface ReportedStatus {
         data object UNKNOWN : ReportedStatus
 
-        data object Healthy : ReportedStatus
+        data object Allowed : ReportedStatus
 
         data object RESET_PENDING : ReportedStatus
 

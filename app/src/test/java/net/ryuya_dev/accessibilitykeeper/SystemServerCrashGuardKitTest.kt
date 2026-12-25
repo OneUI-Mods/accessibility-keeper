@@ -83,4 +83,63 @@ class SystemServerCrashGuardKitTest {
         assertEquals(0L, reset.state.resetEpoch)
         assertEquals(1, guard.beginAttempt(resetEpoch = 0L).state.failures)
     }
+
+    @Test
+    fun onlyConfirmedRegistrationCanReportInstalledAndHealthyDoesNotMaskFailure() {
+        guard.beginAttempt(resetEpoch = 0L)
+        assertEquals(SystemServerCrashGuard.HookStatus.UNKNOWN, reports.last().hookStatus)
+        guard.markHealthy()
+        assertEquals(SystemServerCrashGuard.HookStatus.UNKNOWN, reports.last().hookStatus)
+        guard.beginAttempt(resetEpoch = 0L)
+        guard.reportInstallation(installed = false)
+        guard.markHealthy()
+        assertEquals(SystemServerCrashGuard.HookStatus.FAILED, reports.last().hookStatus)
+        guard.beginAttempt(resetEpoch = 0L, isHotReload = true)
+        guard.reportInstallation(installed = true)
+        guard.markHealthy()
+        assertEquals(SystemServerCrashGuard.HookStatus.INSTALLED, reports.last().hookStatus)
+        guard.scheduleHealthy()
+        guard.shutdown()
+        assertTrue(guard.awaitRetire(RetirementDeadline()))
+    }
+
+    @Test
+    fun blockedAttemptCannotReportSuccessfulInstallation() {
+        repeat(3) { guard.beginAttempt(resetEpoch = 0L) }
+        assertTrue(reports.last().blocked)
+        guard.reportInstallation(installed = true)
+        assertEquals(SystemServerCrashGuard.HookStatus.SUPPRESSED, reports.last().hookStatus)
+    }
+
+    @Test
+    fun absentStaleOrUnrecognizedReportsNeverShowInstalled() {
+        val prefs = InMemorySharedPreferences()
+        fun status(
+            epoch: Long? = 7L,
+            boot: Int = 2,
+            version: Int = 24,
+            fingerprint: String = "fp",
+        ) = SystemServerCrashGuard.readReportedStatus(prefs, epoch, boot, version, fingerprint)
+        fun report(hook: String, time: Long, blocked: Boolean = false) =
+            DexKitProvider.saveGuardReport(prefs, blocked, 3, 24, "fp", 7L, hook, 2, time)
+        val unknown = SystemServerCrashGuard.StatusReport()
+        assertEquals(unknown, status())
+        assertTrue(report("invalid", 1L))
+        assertEquals(SystemServerCrashGuard.HookStatus.UNKNOWN, status().hook)
+        assertTrue(report("INSTALLED", 3L))
+        assertFalse(report("FAILED", 2L))
+        assertEquals(SystemServerCrashGuard.HookStatus.INSTALLED, status().hook)
+        assertEquals(SystemServerCrashGuard.HookStatus.INSTALLED, status(epoch = null).hook)
+        assertEquals(unknown, status(boot = 3))
+        assertEquals(unknown, status(version = 25))
+        assertEquals(unknown, status(fingerprint = "updated"))
+        assertEquals(SystemServerCrashGuard.HookStatus.UNKNOWN, status(epoch = 8L).hook)
+        assertEquals(SystemServerCrashGuard.ReportedStatus.RESET_PENDING, status(epoch = 8L).guard)
+        assertTrue(report("FAILED", 4L))
+        assertEquals(SystemServerCrashGuard.HookStatus.FAILED, status().hook)
+        assertEquals(SystemServerCrashGuard.ReportedStatus.Allowed, status().guard)
+        assertTrue(report("INSTALLED", 5L, blocked = true))
+        assertEquals(SystemServerCrashGuard.HookStatus.SUPPRESSED, status().hook)
+        assertEquals(SystemServerCrashGuard.ReportedStatus.Blocked(3), status().guard)
+    }
 }

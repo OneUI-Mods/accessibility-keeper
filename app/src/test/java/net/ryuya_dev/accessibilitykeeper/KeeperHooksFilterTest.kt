@@ -148,6 +148,24 @@ class KeeperHooksFilterTest {
     }
 
     @Test
+    fun retirementTimeoutRetriesOnlyTheWorkerCheckAndDoesNotSaveTwice() {
+        val gate = HotReloadGate().apply { track() }
+        val events = mutableListOf<String>()
+        var terminated = false
+        gate.addRetireAction { events.add("stop") }
+        gate.addRequiredRetireAction {
+            events.add("await")
+            terminated
+        }
+        assertFalse(gate.tryRetire { events.add("save") })
+        assertTrue(gate.isRetired)
+        assertFalse(gate.isFullyRetired)
+        terminated = true
+        assertTrue(gate.tryRetire { error("退避状態を上書きしました") })
+        assertEquals(listOf("save", "stop", "await", "await"), events)
+    }
+
+    @Test
     fun pendingHooksAreReleasedOnEarlyReturnAndException() {
         val pending = PendingOldHooks()
         var released = 0

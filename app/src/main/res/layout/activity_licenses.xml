@@ -16,49 +16,47 @@
             app:navigationContentDescription="@string/license_back_action"
             app:title="@string/licenses" />
 
-        <androidx.core.widget.NestedScrollView
-            android:id="@+id/license_catalog"
+        <LinearLayout android:id="@+id/license_catalog"
             android:layout_width="match_parent" android:layout_height="match_parent"
-            android:saveEnabled="false">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical" android:paddingHorizontal="16dp"
-                android:paddingTop="8dp" android:paddingBottom="32dp"
-                android:focusableInTouchMode="true">
+            android:orientation="vertical" android:paddingHorizontal="16dp"
+            android:paddingTop="8dp" android:focusableInTouchMode="true">
 
-                <TextView android:id="@+id/license_summary"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:paddingHorizontal="8dp" android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
+            <TextView android:id="@+id/license_summary"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:paddingHorizontal="8dp" android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
 
-                <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/license_field"
-                    style="@style/Widget.Material3.TextInputLayout.FilledBox"
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/license_field"
+                style="@style/Widget.Material3.TextInputLayout.FilledBox"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" app:hintEnabled="false"
+                android:visibility="gone"
+                app:boxBackgroundColor="?attr/colorSurfaceContainerHigh"
+                app:boxCornerRadiusTopStart="28dp" app:boxCornerRadiusTopEnd="28dp"
+                app:boxCornerRadiusBottomStart="28dp" app:boxCornerRadiusBottomEnd="28dp"
+                app:boxStrokeWidth="0dp" app:boxStrokeWidthFocused="0dp"
+                app:startIconDrawable="@drawable/ic_license_search" app:endIconMode="clear_text">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/license_search"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp" app:hintEnabled="false"
-                    app:boxBackgroundColor="?attr/colorSurfaceContainerHigh"
-                    app:boxCornerRadiusTopStart="28dp" app:boxCornerRadiusTopEnd="28dp"
-                    app:boxCornerRadiusBottomStart="28dp" app:boxCornerRadiusBottomEnd="28dp"
-                    app:boxStrokeWidth="0dp" app:boxStrokeWidthFocused="0dp"
-                    app:startIconDrawable="@drawable/ic_license_search" app:endIconMode="clear_text">
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/license_search"
-                        android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:minHeight="56dp" android:paddingVertical="12dp"
-                        android:saveEnabled="false" android:hint="@string/license_find_component"
-                        android:imeOptions="actionSearch" android:inputType="text" android:maxLines="1" />
-                </com.google.android.material.textfield.TextInputLayout>
+                    android:minHeight="56dp" android:paddingVertical="12dp"
+                    android:saveEnabled="false" android:hint="@string/license_find_component"
+                    android:imeOptions="actionSearch" android:inputType="text" android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
 
-                <LinearLayout android:id="@+id/license_list"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-                <TextView android:id="@+id/license_empty"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:gravity="center" android:paddingVertical="48dp" android:visibility="gone"
-                    android:accessibilityLiveRegion="polite" android:text="@string/license_find_empty"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
-            </LinearLayout>
-        </androidx.core.widget.NestedScrollView>
+            <TextView android:id="@+id/license_empty"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center" android:paddingVertical="48dp" android:visibility="gone"
+                android:accessibilityLiveRegion="polite" android:text="@string/license_find_empty"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/license_list"
+                android:layout_width="match_parent" android:layout_height="0dp"
+                android:layout_weight="1" android:paddingBottom="32dp"
+                android:clipToPadding="false" />
+        </LinearLayout>
 
         <androidx.core.widget.NestedScrollView
             android:id="@+id/license_reader"

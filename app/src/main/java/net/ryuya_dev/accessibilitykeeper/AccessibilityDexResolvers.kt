@@ -1,5 +1,6 @@
 package net.ryuya_dev.accessibilitykeeper
 
+import dev.ryuya.xposedkit.InlineDeoptimizer
 import org.luckypray.dexkit.DexKitBridge
 
 /**
@@ -10,30 +11,31 @@ internal object AccessibilityDexResolvers {
     const val FEATURE_FORCE_STOP = "accessibility_force_stop"
     const val FEATURE_BINDER_DIED = "accessibility_binder_died"
 
-    data class ForceStopBindings(val managerClass: String, val userStateClass: String)
+    val features = setOf(FEATURE_FORCE_STOP, FEATURE_BINDER_DIED)
 
-    data class BinderDiedBindings(
-        val abstractConnectionClass: String,
-        val serviceConnectionClass: String,
-    )
+    /** 記述子を一行ずつ保存し、実際のフック先と署名が一致する場合だけ復元する。 */
+    internal fun callers(bindings: Map<String, String>, target: String): List<String> =
+        InlineDeoptimizer.decodeCallers(
+                bindings.filterKeys { it == "sig" || it.toIntOrNull() != null },
+                target,
+            )
+            .orEmpty()
 
-    /** 機能: accessibility_force_stop */
-    fun resolveForceStop(): ForceStopBindings? {
-        val raw = DexFeatureCache.resolve(FEATURE_FORCE_STOP) ?: return null
-        return ForceStopBindings(
-            managerClass = raw["manager"] ?: return null,
-            userStateClass = raw["userState"] ?: return null,
-        )
+    private fun directCallers(bridge: DexKitBridge, target: String): Map<String, String> {
+        val method = bridge.getMethodData(target) ?: return emptyMap()
+        val callers =
+            method.callers
+                .asSequence()
+                .filterNot { it.isStaticInitializer }
+                .map { it.descriptor }
+                .filterNot { it == target }
+                .distinct()
+                .sorted()
+                .toList()
+        return InlineDeoptimizer.encodeCallers(target, callers, chunkSize = 1)
     }
 
-    /** 機能: accessibility_binder_died */
-    fun resolveBinderDied(): BinderDiedBindings? {
-        val raw = DexFeatureCache.resolve(FEATURE_BINDER_DIED) ?: return null
-        return BinderDiedBindings(
-            abstractConnectionClass = raw["abstractConnection"] ?: return null,
-            serviceConnectionClass = raw["serviceConnection"] ?: return null,
-        )
-    }
+    private fun descriptor(name: String): String = "L${name.replace('.', '/')};"
 
     /** アプリプロセス側の DexKitProvider から呼び出される機能別スキャン実装。 */
     internal fun scanFeature(feature: String, bridge: DexKitBridge): Map<String, String>? =
@@ -100,7 +102,9 @@ internal object AccessibilityDexResolvers {
                 .singleOrNull()
                 ?.name ?: return null
 
-        return mapOf("manager" to manager, "userState" to userState)
+        val target =
+            "${descriptor(manager)}->onPackagesForceStoppedLocked([Ljava/lang/String;${descriptor(userState)})Z"
+        return mapOf("manager" to manager, "userState" to userState) + directCallers(bridge, target)
     }
 
     private fun scanBinderDied(bridge: DexKitBridge): Map<String, String>? {
@@ -153,6 +157,6 @@ internal object AccessibilityDexResolvers {
         return mapOf(
             "abstractConnection" to abstractConnection,
             "serviceConnection" to serviceConnection,
-        )
+        ) + directCallers(bridge, "${descriptor(serviceConnection)}->binderDied()V")
     }
 }

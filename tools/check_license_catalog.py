@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the browsable license catalog against the resolved release dependencies."""
+"""ライセンス一覧をリリース版の解決済み依存関係と照合する。"""
 import json
 from pathlib import Path
 

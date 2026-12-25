@@ -24,6 +24,7 @@ import java.util.concurrent.Executors
 /** AccessibilityKeeper の設定およびブートループ保護管理画面。 */
 class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
+    private lateinit var hookStatus: TextView
     private lateinit var guardStatus: TextView
     private lateinit var resetGuardButton: MaterialButton
     private lateinit var enabled: MaterialSwitch
@@ -90,6 +91,15 @@ class MainActivity : AppCompatActivity() {
                 .apply {
                     accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
                 }
+        hookStatus =
+            text(
+                    R.string.hook_unknown,
+                    com.google.android.material.R.style.TextAppearance_Material3_BodyMedium,
+                )
+                .apply {
+                    setPadding(0, dp(4), 0, 0)
+                    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                }
         content.addView(
             MaterialCardView(
                     this,
@@ -99,7 +109,13 @@ class MainActivity : AppCompatActivity() {
                 .apply {
                     radius = dp(16).toFloat()
                     setContentPadding(dp(16), dp(12), dp(16), dp(12))
-                    addView(status)
+                    addView(
+                        LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(status)
+                            addView(hookStatus)
+                        },
+                    )
                 },
         )
         val guardCard =
@@ -129,7 +145,7 @@ class MainActivity : AppCompatActivity() {
         )
         guardStatus =
             text(
-                    R.string.crash_guard_status_waiting,
+                    R.string.crash_guard_status_unknown,
                     com.google.android.material.R.style.TextAppearance_Material3_BodySmall,
                 )
                 .apply {
@@ -412,7 +428,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun show() {
         val settings = ModuleApplication.settings
-        status.setText(if (settings == null) R.string.status_waiting else R.string.status_ready)
+        status.setText(
+            if (ModuleApplication.isConnected) R.string.status_connected
+            else R.string.status_waiting,
+        )
+        val report =
+            SystemServerCrashGuard.readReportedStatus(
+                DexKitProvider.guardStatusPrefs(this),
+                SystemServerCrashGuard.readResetEpoch(settings),
+                SystemServerCrashGuard.bootCount(this),
+            )
+        hookStatus.setText(
+            when (report.hook) {
+                SystemServerCrashGuard.HookStatus.INSTALLED -> R.string.hook_installed
+                SystemServerCrashGuard.HookStatus.FAILED -> R.string.hook_failed
+                SystemServerCrashGuard.HookStatus.SUPPRESSED -> R.string.hook_suppressed
+                SystemServerCrashGuard.HookStatus.UNKNOWN -> R.string.hook_unknown
+            },
+        )
         val on = settings?.getBoolean(KeeperHooks.KEY_ENABLED, true) ?: true
         updatingUi = true
         try {
@@ -431,32 +464,18 @@ class MainActivity : AppCompatActivity() {
 
         resetGuardButton.isEnabled = settings != null && !resettingGuard
         guardStatus.text =
-            when {
-                settings == null -> getString(R.string.crash_guard_status_waiting)
-                lastResetFailed -> getString(R.string.crash_guard_reset_failed)
-                else -> {
-                    val currentEpoch = runCatching {
-                        settings.getLong(SystemServerCrashGuard.KEY_RESET_EPOCH, 0L)
-                    }
-                        .getOrDefault(0L)
-                    when (
-                        val reported = SystemServerCrashGuard.readReportedStatus(this, currentEpoch)
-                    ) {
-                        is SystemServerCrashGuard.ReportedStatus.Blocked ->
-                            getString(R.string.crash_guard_status_blocked, reported.failures)
-                        SystemServerCrashGuard.ReportedStatus.RESET_PENDING ->
-                            getString(R.string.crash_guard_status_reset_pending)
-                        SystemServerCrashGuard.ReportedStatus.Healthy ->
-                            getString(R.string.crash_guard_status_normal)
-                        SystemServerCrashGuard.ReportedStatus.UNKNOWN ->
-                            if (currentEpoch > 0L) {
-                                getString(R.string.crash_guard_status_reset_pending)
-                            } else {
-                                getString(R.string.crash_guard_status_normal)
-                            }
-                    }
+            if (lastResetFailed) getString(R.string.crash_guard_reset_failed)
+            else
+                when (val guard = report.guard) {
+                    is SystemServerCrashGuard.ReportedStatus.Blocked ->
+                        getString(R.string.crash_guard_status_blocked, guard.failures)
+                    SystemServerCrashGuard.ReportedStatus.RESET_PENDING ->
+                        getString(R.string.crash_guard_status_reset_pending)
+                    SystemServerCrashGuard.ReportedStatus.Allowed ->
+                        getString(R.string.crash_guard_status_normal)
+                    SystemServerCrashGuard.ReportedStatus.UNKNOWN ->
+                        getString(R.string.crash_guard_status_unknown)
                 }
-            }
     }
 
     private fun showLicenses() = LicenseDocuments.show(this)

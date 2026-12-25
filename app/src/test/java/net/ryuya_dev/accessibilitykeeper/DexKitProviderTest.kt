@@ -215,4 +215,45 @@ class DexKitProviderTest {
             executor.shutdownNow()
         }
     }
+
+    @Test
+    fun commitsOncePerStoreForBothFeaturesAndSkipsUnchangedMirrors() {
+        val jar = temp.newFile("services.jar")
+        val local = InMemorySharedPreferences()
+        val remote = InMemorySharedPreferences()
+        val features = AccessibilityDexResolvers.features
+        var scans = 0
+        fun warmup() =
+            DexKitProvider.warmupWithStore(
+                features,
+                jar,
+                local,
+                { remote },
+                batchScanner = { missing ->
+                    scans++
+                    missing.associateWith {
+                        if (it == AccessibilityDexResolvers.FEATURE_FORCE_STOP)
+                            DexKitProvider.ScanOutcome.Missing
+                        else
+                            DexKitProvider.ScanOutcome.Ready(
+                                mapOf("serviceConnection" to "example.Service"),
+                            )
+                    }
+                },
+                logInfo = {},
+                logWarn = {},
+            )
+        val first = warmup()
+        assertEquals(features, first.keys)
+        assertEquals(first, warmup())
+        assertEquals(1, scans)
+        assertEquals(1, local.commitCount.get())
+        assertEquals(1, remote.commitCount.get())
+        assertEquals(local.all, remote.all)
+        remote.edit().clear().commit()
+        warmup()
+        assertEquals(3, remote.commitCount.get())
+        assertEquals(1, local.commitCount.get())
+        assertEquals(local.all, remote.all)
+    }
 }

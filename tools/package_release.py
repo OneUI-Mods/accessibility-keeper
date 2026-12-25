@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and package a release without exposing private signing properties."""
+"""署名情報を公開せずにリリース版を作成し、配布用ファイルにまとめる。"""
 import argparse
 import hashlib
 import json
@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "net.ryuya_dev.accessibilitykeeper"
@@ -41,6 +42,10 @@ def validate(apk):
 
 def verify(apk):
     validate(apk)
+    with zipfile.ZipFile(apk) as archive:
+        for name in archive.namelist():
+            if re.fullmatch(r"META-INF/(?:MANIFEST\.MF|SIG-[^/]+|[^/]+\.(?:SF|RSA|DSA|EC))", name, re.IGNORECASE):
+                raise ValueError(f"Unexpected V1 signature entry: {name}")
     report = run(TOOLS / "apksigner", "verify", "--verbose", "--print-certs", apk, capture=True).stdout
     certificates = set(re.findall(r"certificate SHA-256 digest: ([0-9a-f]+)", report))
     if certificates != {CERTIFICATE}:
@@ -86,6 +91,7 @@ def main():
         run(TOOLS / "apksigner", "sign", "--ks", store,
             "--ks-key-alias", properties["keyAlias"],
             "--ks-pass", "file:" + str(ROOT / ".signing/password"),
+            "--v1-signing-enabled", "false",
             "--debuggable-apk-permitted", "false", "--out", apk, aligned)
     report = dist / f"{NAME}-{version}-signature.txt"
     report.write_text(verify(apk), encoding="utf-8")

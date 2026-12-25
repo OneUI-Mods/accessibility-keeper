@@ -8,7 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
-import android.widget.LinearLayout
+import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -21,13 +21,17 @@ import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as MaterialR
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.divider.MaterialDivider
 import com.google.android.material.textfield.TextInputEditText
 import java.io.IOException
+import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONException
 
@@ -38,6 +42,10 @@ internal object LicenseDocuments {
 }
 
 class LicenseDocumentsActivity : AppCompatActivity() {
+    private sealed interface Row
+
+    private data class Heading(val title: Int) : Row
+
     private data class Document(
         val id: String,
         val title: String,
@@ -45,7 +53,7 @@ class LicenseDocumentsActivity : AppCompatActivity() {
         val asset: String,
         val version: String = "",
         val notice: String = "",
-    ) {
+    ) : Row {
         fun matches(query: String) =
             title.contains(query, ignoreCase = true) ||
                 id.contains(query, ignoreCase = true) ||
@@ -54,12 +62,17 @@ class LicenseDocumentsActivity : AppCompatActivity() {
     }
 
     private lateinit var toolbar: MaterialToolbar
-    private lateinit var catalog: NestedScrollView
+    private lateinit var catalog: View
     private lateinit var reader: NestedScrollView
     private lateinit var search: TextInputEditText
     private lateinit var body: TextView
     private var selected: Document? = null
-    private var catalogOffset = 0
+    private val io = Executors.newSingleThreadExecutor { task -> Thread(task, "LicenseReader") }
+    // アセットは種類が限られているため、画面を閉じるまで同じファイルの本文を共有する。
+    private val texts = mutableMapOf<String, String>()
+    private var requestId = 0
+    private var bodyLoaded = false
+    private var pendingState: Bundle? = null
     private var showingNotice = false
     private var offsets = IntArray(2)
     private val detailBack =
@@ -79,38 +92,64 @@ class LicenseDocumentsActivity : AppCompatActivity() {
         reader = findViewById(R.id.license_reader)
         search = findViewById(R.id.license_search)
         body = findViewById(R.id.license_text)
-        val documents =
-            try {
-                loadDocuments()
-            } catch (_: IOException) {
-                emptyList()
-            } catch (_: JSONException) {
-                emptyList()
+        val list = findViewById<RecyclerView>(R.id.license_list)
+        val adapter = CatalogAdapter()
+        list.layoutManager = LinearLayoutManager(this)
+        list.adapter = adapter
+        list.itemAnimator = null
+        search.setText(state?.getString("query").orEmpty())
+        pendingState = state
+        findViewById<TextView>(R.id.license_summary).setText(R.string.license_loading)
+        io.execute {
+            val documents =
+                try {
+                    loadDocuments()
+                } catch (_: IOException) {
+                    emptyList()
+                } catch (_: JSONException) {
+                    emptyList()
+                }
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                pendingState = null
+                showCatalog(adapter, documents, state)
             }
+        }
+    }
+
+    private fun showCatalog(adapter: CatalogAdapter, documents: List<Document>, state: Bundle?) {
         val summary = findViewById<TextView>(R.id.license_summary)
         if (documents.isEmpty()) {
             summary.setText(R.string.license_cannot_read)
-            findViewById<View>(R.id.license_field).isVisible = false
             return
         }
         summary.text = getString(R.string.catalog_summary, documents.size)
         findViewById<View>(R.id.license_field).isVisible = documents.size >= 4
-        search.setText(state?.getString("query").orEmpty())
         val (app, libraries) = documents.partition { it.id == "project" }
-        val filterApp = section(R.string.license_app_section, app)
-        val filterLibraries = section(R.string.license_libraries_section, libraries)
         fun filter() {
             val query = search.text.toString().trim()
-            val hasApp = filterApp(query)
-            val hasLibraries = filterLibraries(query)
-            findViewById<View>(R.id.license_empty).isVisible = !hasApp && !hasLibraries
+            val rows = mutableListOf<Row>()
+            fun section(heading: Int, entries: List<Document>) {
+                val matches = entries.filter { it.matches(query) }
+                if (matches.isEmpty()) return
+                rows.add(Heading(heading))
+                rows.addAll(matches)
+            }
+            section(R.string.license_app_section, app)
+            section(R.string.license_libraries_section, libraries)
+            findViewById<View>(R.id.license_empty).isVisible = rows.isEmpty()
+            adapter.submitList(rows)
         }
         filter()
         search.doAfterTextChanged { filter() }
-        catalogOffset = state?.getInt("catalogOffset") ?: 0
-        catalog.doOnNextLayout { catalog.scrollTo(0, catalogOffset) }
         val id = state?.getString("library") ?: intent.getStringExtra("library")
         documents.firstOrNull { it.id == id }?.let { open(it, state) }
+    }
+
+    override fun onDestroy() {
+        requestId++
+        io.shutdownNow()
+        super.onDestroy()
     }
 
     private fun configureWindow() {
@@ -164,44 +203,46 @@ class LicenseDocumentsActivity : AppCompatActivity() {
 
     private fun read(path: String) = assets.open(path).bufferedReader().use { it.readText() }
 
-    // 検索時は行を再生成せず、一致する項目の間だけに区切り線を表示する。
-    private fun section(heading: Int, entries: List<Document>): (String) -> Boolean {
-        val list = findViewById<LinearLayout>(R.id.license_list)
-        val group = layoutInflater.inflate(R.layout.license_section, list, false)
-        group.findViewById<TextView>(R.id.section_heading).setText(heading)
-        val rows = group.findViewById<LinearLayout>(R.id.section_rows)
-        list.addView(group)
-        val items = entries.map { item ->
-            val divider =
-                MaterialDivider(this).apply {
-                    dividerInsetStart = dp(16)
-                    dividerInsetEnd = dp(16)
-                }
-            val row = layoutInflater.inflate(R.layout.license_row, rows, false)
-            row.findViewById<TextView>(R.id.entry_name).text = item.title
-            badge(
-                row.findViewById(R.id.entry_badge),
-                item.license,
-                MaterialR.attr.colorSecondaryContainer,
-            )
-            row.findViewById<TextView>(R.id.entry_version).apply {
-                text = item.version
-                isVisible = item.version.isNotBlank()
-            }
-            row.setOnClickListener { open(item) }
-            rows.addView(divider)
-            rows.addView(row)
-            Triple(item, divider, row)
+    private class Holder(view: View) : RecyclerView.ViewHolder(view)
+
+    private object RowDiff : DiffUtil.ItemCallback<Row>() {
+        override fun areItemsTheSame(oldItem: Row, newItem: Row): Boolean =
+            if (oldItem is Document && newItem is Document) oldItem.id == newItem.id
+            else oldItem == newItem
+
+        override fun areContentsTheSame(oldItem: Row, newItem: Row): Boolean = oldItem == newItem
+    }
+
+    private inner class CatalogAdapter : ListAdapter<Row, Holder>(RowDiff) {
+        init {
+            // 非同期の一覧取得が終わってからスクロール位置を復元する。
+            stateRestorationPolicy = StateRestorationPolicy.PREVENT_WHEN_EMPTY
         }
-        return { query ->
-            var found = false
-            for ((item, divider, row) in items) {
-                row.isVisible = item.matches(query)
-                divider.isVisible = found && row.isVisible
-                found = found || row.isVisible
+
+        override fun getItemViewType(position: Int): Int =
+            if (getItem(position) is Heading) R.layout.license_section else R.layout.license_row
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
+            Holder(layoutInflater.inflate(viewType, parent, false))
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val row = holder.itemView
+            when (val item = checkNotNull(getItem(position))) {
+                is Heading -> (row as TextView).setText(item.title)
+                is Document -> {
+                    row.findViewById<TextView>(R.id.entry_name).text = item.title
+                    badge(
+                        row.findViewById(R.id.entry_badge),
+                        item.license,
+                        MaterialR.attr.colorSecondaryContainer,
+                    )
+                    row.findViewById<TextView>(R.id.entry_version).apply {
+                        text = item.version
+                        isVisible = item.version.isNotBlank()
+                    }
+                    row.setOnClickListener { open(item) }
+                }
             }
-            group.isVisible = found
-            found
         }
     }
 
@@ -215,7 +256,7 @@ class LicenseDocumentsActivity : AppCompatActivity() {
     }
 
     private fun open(item: Document, state: Bundle? = null) {
-        if (state == null) catalogOffset = catalog.scrollY
+        if (selected != null) return
         selected = item
         detailBack.isEnabled = !intent.hasExtra("library")
         search.clearFocus()
@@ -251,24 +292,42 @@ class LicenseDocumentsActivity : AppCompatActivity() {
         tabs.isVisible = item.notice.isNotBlank()
         tabs.check(if (showingNotice) R.id.reader_notice else R.id.reader_license)
         fun display() {
-            try {
-                body.text =
-                    when {
-                        !showingNotice -> read(item.asset)
-                        item.notice.startsWith("legal/") -> read(item.notice)
-                        else -> item.notice
+            val request = ++requestId
+            val tab = tabIndex()
+            val notice = showingNotice
+            bodyLoaded = false
+            copy.isEnabled = false
+            body.setText(R.string.license_loading)
+            io.execute {
+                val text =
+                    try {
+                        when {
+                            !notice -> texts.getOrPut(item.asset) { read(item.asset) }
+                            item.notice.startsWith("legal/") ->
+                                texts.getOrPut(item.notice) { read(item.notice) }
+                            else -> item.notice
+                        }
+                    } catch (_: IOException) {
+                        null
                     }
-                copy.isEnabled = true
-            } catch (_: IOException) {
-                body.setText(R.string.license_cannot_read)
-                copy.isEnabled = false
+                runOnUiThread {
+                    // 前のタブや、一覧に戻る前に要求した本文で表示を上書きしない。
+                    if (request != requestId || isFinishing || isDestroyed) return@runOnUiThread
+                    body.text = text ?: getString(R.string.license_cannot_read)
+                    copy.isEnabled = text != null
+                    reader.doOnNextLayout {
+                        if (request == requestId) {
+                            reader.scrollTo(0, offsets[tab])
+                            bodyLoaded = true
+                        }
+                    }
+                    reader.requestLayout()
+                }
             }
-            reader.doOnNextLayout { reader.scrollTo(0, offsets[tabIndex()]) }
-            reader.requestLayout()
         }
         tabs.addOnButtonCheckedListener { _, id, checked ->
             if (checked) {
-                offsets[tabIndex()] = reader.scrollY
+                if (bodyLoaded) offsets[tabIndex()] = reader.scrollY
                 showingNotice = id == R.id.reader_notice
                 display()
             }
@@ -283,23 +342,26 @@ class LicenseDocumentsActivity : AppCompatActivity() {
             finish()
             return
         }
+        requestId++
         selected = null
         detailBack.isEnabled = false
         toolbar.menu.clear()
         toolbar.setTitle(R.string.licenses)
         reader.isVisible = false
         catalog.isVisible = true
-        catalog.doOnNextLayout { catalog.scrollTo(0, catalogOffset) }
     }
 
     override fun onSaveInstanceState(out: Bundle) {
         out.putString("query", search.text.toString())
-        out.putInt("catalogOffset", if (selected == null) catalog.scrollY else catalogOffset)
-        out.putString("library", selected?.id)
+        val pending = pendingState
+        out.putString("library", selected?.id ?: pending?.getString("library"))
         if (selected != null) {
-            offsets[tabIndex()] = reader.scrollY
+            if (bodyLoaded) offsets[tabIndex()] = reader.scrollY
             out.putIntArray("offsets", offsets)
             out.putBoolean("notice", showingNotice)
+        } else if (pending != null) {
+            out.putIntArray("offsets", pending.getIntArray("offsets"))
+            out.putBoolean("notice", pending.getBoolean("notice"))
         }
         super.onSaveInstanceState(out)
     }

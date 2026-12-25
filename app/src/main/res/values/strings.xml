@@ -4,7 +4,12 @@
   <string name="description">Keeps accessibility permission when an app is force stopped</string>
   <string name="summary">A force stop normally turns off an app\'s accessibility services, so you must allow them again. This module keeps them allowed for every app that uses accessibility.</string>
   <string name="status_waiting">Waiting for Xposed. In Vector, enable this module for System Framework.</string>
-  <string name="status_ready">Active in System Framework.</string>
+  <string name="status_connected">Connected to Xposed.</string>
+  <string name="hook_installed">System Framework hooks installed.</string>
+  <string name="hook_failed">System Framework hook installation failed.</string>
+  <string name="hook_suppressed">Bootloop protection prevented hook installation.</string>
+  <string name="hook_unknown">No report on System Framework hooks yet.</string>
+  <string name="license_loading">Loading…</string>
   <string name="keep_permission">Keep accessibility after a force stop</string>
   <string name="after_force_stop">After a force stop</string>
   <string name="mode_wait">Wait until the app is opened again</string>
@@ -16,10 +21,10 @@
   <string name="apps_empty">No apps with accessibility services found.</string>
   <string name="app_label_with_package" translatable="false">%1$s (%2$s)</string>
   <string name="crash_guard_title">Bootloop protection</string>
-  <string name="crash_guard_status_waiting">Waiting for Xposed connection.</string>
-  <string name="crash_guard_status_normal">Protection active (normal).</string>
+  <string name="crash_guard_status_unknown">No bootloop protection report yet.</string>
+  <string name="crash_guard_status_normal">Bootloop protection allows hook installation.</string>
   <string name="crash_guard_status_blocked">Hooks paused after %1$d consecutive incomplete startups. Reset below or update the module to re-enable.</string>
-  <string name="crash_guard_status_reset_pending">Reset saved. Hooks will resume on the next reboot or reload.</string>
+  <string name="crash_guard_status_reset_pending">Reset saved. It will take effect on the next reboot or reload.</string>
   <string name="crash_guard_reset_button">Reset crash protection</string>
   <string name="crash_guard_reset_failed">Failed to save reset request.</string>
 </resources>

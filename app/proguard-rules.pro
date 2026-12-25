@@ -25,9 +25,12 @@
     static void onBinderReceived(android.os.IBinder);
 }
 -keep interface io.github.libxposed.service.I* { *; }
--keep class io.github.libxposed.service.I*$* { *; }
+-keep class io.github.libxposed.service.I*$Stub { *; }
+-keep class io.github.libxposed.service.I*$Stub$Proxy { *; }
 -keep class io.github.libxposed.service.* implements android.os.Parcelable {
     public static final ** CREATOR;
+    public void writeToParcel(android.os.Parcel, int);
+    public int describeContents();
 }
 
 # DexKit JNI (libdexkit.so) から直接参照される native メソッドのみ保持

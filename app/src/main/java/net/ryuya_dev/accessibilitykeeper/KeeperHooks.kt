@@ -6,9 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
+import android.os.UserHandle
 import android.util.Log
+import dev.ryuya.xposedkit.AutoDeoptSession
 import dev.ryuya.xposedkit.HookTransaction
 import dev.ryuya.xposedkit.HotReloadGate
 import dev.ryuya.xposedkit.InlineDeoptimizer
@@ -25,36 +29,37 @@ internal data class PackageUnstoppedFilterSpec(val action: String, val dataSchem
  * system_server 専用フック実装。
  *
  * アプリの強制終了時に通常は削除されるユーザー補助サービスの有効設定とショートカットを維持する。 すべてのフックへ ExceptionMode.PROTECTIVE
- * を設定し、コールバック内部の例外も捕捉して system_server のクラッシュを防止する。
+ * を設定し、モジュール側の例外と元処理の例外を分離する。
  */
 internal class KeeperHooks(
     private val framework: XposedInterface,
-    loader: ClassLoader,
+    private val loader: ClassLoader,
     private val settings: SharedPreferences,
-    /** 再起動・ホットリロードを跨いでアプリの次回起動を待機するサービス一覧。 */
-    val waiting: MutableSet<ComponentName>,
     private val hotReloadGate: HotReloadGate,
 ) {
-    private val forceStopBindings = AccessibilityDexResolvers.resolveForceStop()
-    private val binderDiedBindings = AccessibilityDexResolvers.resolveBinderDied()
+    private val retention = ServiceRetention<ComponentName> { it.packageName }
+    private val features = DexFeatureCache.lookup(AccessibilityDexResolvers.features)
+    private val forceStopBindings = features.cached[AccessibilityDexResolvers.FEATURE_FORCE_STOP]
+    private val binderDiedBindings = features.cached[AccessibilityDexResolvers.FEATURE_BINDER_DIED]
+    private val deopt = AutoDeoptSession(framework, loader, logTag = TAG)
     private val manager =
         loader.loadClass(
-            forceStopBindings?.managerClass
+            forceStopBindings?.get("manager")
                 ?: "com.android.server.accessibility.AccessibilityManagerService",
         )
     private val userState =
         loader.loadClass(
-            forceStopBindings?.userStateClass
+            forceStopBindings?.get("userState")
                 ?: "com.android.server.accessibility.AccessibilityUserState",
         )
     private val connection =
         loader.loadClass(
-            binderDiedBindings?.abstractConnectionClass
+            binderDiedBindings?.get("abstractConnection")
                 ?: "com.android.server.accessibility.AbstractAccessibilityServiceConnection",
         )
     private val serviceConnection =
         loader.loadClass(
-            binderDiedBindings?.serviceConnectionClass
+            binderDiedBindings?.get("serviceConnection")
                 ?: "com.android.server.accessibility.AccessibilityServiceConnection",
         )
     private val forceStopped =
@@ -67,6 +72,11 @@ internal class KeeperHooks(
     private val binderDied = serviceConnection.method("binderDied", Void.TYPE)
     private val getLock = manager.method("getLock", Any::class.java)
     private val currentUserState = manager.method("getCurrentUserState", userState)
+    private val stateForUser = manager.method("getUserStateLocked", userState, Integer.TYPE)
+    private val userHandleOf = UserHandle::class.java.getMethod("of", Integer.TYPE)
+    private val createUserContext =
+        Context::class.java.getMethod("createContextAsUser", UserHandle::class.java, Integer.TYPE)
+    private val contextUserId = Context::class.java.getMethod("getUserId")
     private val userStateChanged =
         try {
             manager.method("onUserStateChangedLocked", Void.TYPE, userState)
@@ -83,6 +93,9 @@ internal class KeeperHooks(
     private val crashed = userState.field("mCrashedServices", Set::class.java)
     private val userId = userState.field("mUserId", Int::class.javaPrimitiveType!!)
     private val component = connection.field("mComponentName", ComponentName::class.java)
+    private val serviceMap = userState.optionalField("mComponentNameToServiceMap")
+    private val connectionState = serviceConnection.optionalField("mUserStateWeakReference")
+    private val clientBinder = connection.optionalField("mClientBinder")
     private val system =
         connection.getDeclaredField("mSystemSupport").apply {
             val declared = type
@@ -100,13 +113,26 @@ internal class KeeperHooks(
     private val transaction = HookTransaction { error ->
         Log.w(TAG, "フックの解除に失敗しました", error)
     }
-    // 待機が空になったときはフックを維持したまま受信だけを停止する。
-    private val receiverTransaction = HookTransaction { error ->
-        Log.w(TAG, "停止解除の受信処理を終了できませんでした", error)
-    }
+
+    private class Subscription(
+        val context: Context,
+        val user: UserHandle,
+        val receivers: List<BroadcastReceiver>,
+        val transaction: HookTransaction,
+    )
+
+    private val subscriptions = mutableMapOf<Int, Subscription>()
+    private val workers = mutableListOf<HandlerThread>()
     @Volatile private var closed = false
     @Volatile private var owner = WeakReference<Any>(null)
-    @Volatile private var receivers = emptyList<BroadcastReceiver>()
+
+    private fun Class<*>.optionalField(name: String): Field? = runCatching {
+        getDeclaredField(name).apply {
+            check(!Modifier.isStatic(modifiers))
+            isAccessible = true
+        }
+    }
+        .getOrNull()
 
     private fun Class<*>.field(name: String, type: Class<*>): Field =
         getDeclaredField(name).apply {
@@ -145,7 +171,10 @@ internal class KeeperHooks(
     fun install() {
         hotReloadGate.track()
         try {
-            transaction.addCleanup { stopListening() }
+            transaction.addCleanup {
+                subscriptions.values.forEach { it.transaction.releaseAll() }
+                subscriptions.clear()
+            }
             transaction.addHook(
                 framework.hook(forceStopped).setExceptionMode(ExceptionMode.PROTECTIVE).intercept {
                     chain ->
@@ -158,8 +187,11 @@ internal class KeeperHooks(
                     hotReloadGate.invoke(chain) { onBinderDied(chain) }
                 },
             )
-            runCatching { deoptimizeCallers() }
-                .onFailure { error -> Log.w(TAG, "フック対象クラスの最適化解除に失敗しました", error) }
+            runCatching {
+                features.schedule(::deoptimizeCallers)
+                deoptimizeCallers(features.cached)
+            }
+                .onFailure { error -> Log.w(TAG, "フック呼び出し元の最適化解除に失敗しました", error) }
             transaction.commit()
         } catch (error: Throwable) {
             closed = true
@@ -169,114 +201,159 @@ internal class KeeperHooks(
     }
 
     /** パッケージ監視側がユーザー補助ロックを保持している間に呼び出される。 */
-    private fun onForceStopped(chain: XposedInterface.Chain): Any? {
-        val packages = chain.getArg(0) as? Array<*> ?: return chain.proceed()
-        val state = chain.getArg(1) ?: return chain.proceed()
-        val service = chain.thisObject ?: return chain.proceed()
-        if (closed || !active || packages.isEmpty()) return chain.proceed()
-        var proceededPartially = false
-        return try {
-            val stopped = packages.filterIsInstance<String>().toHashSet()
-            val excluded = ExcludedAppsStore.readExcluded(settings)
-            val kept =
-                set(enabled, state).filter {
-                    it.packageName in stopped && it.packageName !in excluded
-                }
-            if (kept.isEmpty()) return chain.proceed()
-            val keptPackages = kept.mapTo(HashSet()) { it.packageName }
-            val others = stopped.filter { it !in keptPackages }.toTypedArray()
-            val reconnectNow = reconnect
-            // 停止状態の照会中に起動したアプリも拾えるよう、照会より先に受信を開始する。
-            if (!reconnectNow) listen(service)
-            if (others.isNotEmpty()) {
-                proceededPartially = true
-                chain.proceed(arrayOf(others, state))
+    private fun onForceStopped(chain: XposedInterface.Chain): Any? =
+        try {
+            executeForceStop(chain, { prepareForceStop(chain) }) {
+                Log.e(TAG, "強制終了の保持処理に失敗しました", it)
             }
-            val pm = (context.get(service) as Context).packageManager
-            val (resume, wait) =
-                kept.partition {
-                    reconnectNow ||
-                        runCatching { !pm.isPackageStopped(it.packageName) }.getOrDefault(false)
+        } finally {
+            // 後片付けに失敗しても元処理の例外は置き換えない。
+            runCatching { stopListeningIfIdle() }.onFailure { Log.w(TAG, "停止解除の受信を終了できませんでした", it) }
+        }
+
+    private fun prepareForceStop(chain: XposedInterface.Chain): ForceStopPlan? {
+        val packages = chain.getArg(0) as? Array<*> ?: return null
+        val state = chain.getArg(1) ?: return null
+        val service = chain.thisObject ?: return null
+        if (closed || !active || packages.isEmpty()) return null
+        val stoppedAt = SystemClock.uptimeMillis()
+        retention.pruneRecent(stoppedAt)
+        val stopped = packages.filterIsInstance<String>().toSet()
+        val excluded = ExcludedAppsStore.readExcluded(settings)
+        val kept =
+            set(enabled, state).filterTo(mutableSetOf()) {
+                it.packageName in stopped && it.packageName !in excluded
+            }
+        if (kept.isEmpty()) return null
+        val id = userId.getInt(state)
+        require(id >= 0)
+        val keptPackages = kept.mapTo(HashSet()) { it.packageName }
+        val others = stopped.filter { it !in keptPackages }.toTypedArray()
+        val bindingServices = set(binding, state)
+        val crashedServices = set(crashed, state)
+        val connections = serviceMap?.get(state) as? Map<*, *>
+        // 照会の直前に起動したアプリも拾うため、登録を先に済ませる。
+        val waitingPackages =
+            if (reconnect) emptySet()
+            else {
+                listen(service, id)
+                retention.stoppedPackages(kept) { isStopped(id, it) }
+            }
+        // 元処理が一部の接続を更新しても、新しい接続を強制終了の対象と取り違えない。
+        val clients =
+            kept
+                .filterNot { it.packageName in waitingPackages }
+                .associateWith { name ->
+                    val instance =
+                        connections?.get(name)?.takeIf { serviceConnection.isInstance(it) }
+                    instance to instance?.let { clientBinder?.get(it) }
                 }
-            set(binding, state).removeAll(kept.toSet())
-            markRecent(resume)
-            val resumed = resume.toSet()
-            set(crashed, state).removeAll(resumed)
-            waiting.removeAll(resumed)
-            set(crashed, state).addAll(wait)
-            waiting.addAll(wait)
+        val remaining = if (others.isEmpty()) null else arrayOf<Any>(others, state)
+        return ForceStopPlan(remaining) {
+            bindingServices.removeAll(kept)
+            for (name in kept) {
+                val key = ServiceKey(id, name)
+                if (name.packageName in waitingPackages) {
+                    retention.waitForLaunch(key)
+                    crashedServices.add(name)
+                } else {
+                    val (instance, client) = clients.getValue(name)
+                    retention.reconnect(key, instance, client, stoppedAt)
+                    crashedServices.remove(name)
+                }
+            }
             Log.i(
                 TAG,
-                "KEPT ${kept.joinToString { it.flattenToShortString() }} reconnect=$reconnectNow waiting=${wait.size}",
+                "KEPT user=$id services=${kept.size} waitingPackages=${waitingPackages.size}",
             )
-            true
-        } catch (error: Throwable) {
-            Log.e(TAG, "onPackagesForceStoppedLocked フック処理で例外が発生しました", error)
-            if (proceededPartially) true else chain.proceed()
-        } finally {
-            stopListeningIfIdle()
         }
     }
 
     private fun onBinderDied(chain: XposedInterface.Chain): Any? {
-        val result = chain.proceed()
-        // 強制終了直後に復帰させたサービスが binderDied でクラッシュ扱いになるのを防ぐ。
+        // 元処理が接続先を消去する前に、切断されたクライアントを控える。
+        val instance = chain.thisObject ?: return chain.proceed()
+        val client = runCatching { clientBinder?.get(instance) }.getOrNull()
+        var completed = false
+        return try {
+            chain.proceed().also { completed = true }
+        } finally {
+            // 元処理が失敗した場合も記録だけは消費し、次の通常クラッシュに持ち越さない。
+            finishBinderDeath(instance, client, completed)
+        }
+    }
+
+    private fun finishBinderDeath(instance: Any, client: Any?, completed: Boolean) {
         runCatching {
-            if (closed || !active) return@runCatching
-            val name = component.get(chain.thisObject) as? ComponentName ?: return@runCatching
-            val service = system.get(chain.thisObject) ?: return@runCatching
-            if (!isManager(service) || !recentlyKept(name)) return@runCatching
+            val name = component.get(instance) as? ComponentName ?: return@runCatching
+            val service = system.get(instance) ?: return@runCatching
+            if (closed || !isManager(service)) return@runCatching
             synchronized(getLock.invoke(service)!!) {
-                val state = currentUserState.invoke(service)!!
-                if (set(enabled, state).contains(name) && set(crashed, state).remove(name)) {
+                val state =
+                    (connectionState?.get(instance) as? WeakReference<*>)?.get()
+                        ?: return@synchronized
+                val id = userId.getInt(state)
+                if (
+                    !retention.consume(
+                        ServiceKey(id, name),
+                        instance,
+                        client,
+                        SystemClock.uptimeMillis(),
+                    )
+                )
+                    return@synchronized
+                if (
+                    completed &&
+                        active &&
+                        stateForUser.invoke(service, id) === state &&
+                        name in set(enabled, state) &&
+                        set(crashed, state).remove(name)
+                ) {
                     notifyUserStateChanged(service, state)
                 }
             }
         }
-            .onFailure { error -> Log.e(TAG, "binderDied フック処理で例外が発生しました", error) }
-        return result
+            .onFailure { Log.e(TAG, "binderDied フック処理で例外が発生しました", it) }
     }
 
     fun isManager(instance: Any): Boolean = manager.isInstance(instance)
 
-    /** system_server ではリフレクションだけでフック対象とその呼び出し元を列挙する。 */
-    private fun deoptimizeCallers() {
-        val monitors = runCatching {
-            manager.declaredClasses.filter {
-                it.simpleName.contains("PackageMonitor") ||
-                    it.superclass?.simpleName == "PackageMonitor"
+    /** services.jar の解析はアプリ側に限定し、実際に登録したメソッドと一致する直接の呼び出し元だけを扱う。 */
+    private fun deoptimizeCallers(bindings: Map<String, Map<String, String>>) {
+        if (closed || hotReloadGate.isRetired || bindings.isEmpty()) return
+        val targets =
+            mapOf(
+                AccessibilityDexResolvers.FEATURE_FORCE_STOP to forceStopped,
+                AccessibilityDexResolvers.FEATURE_BINDER_DIED to binderDied,
+            )
+        for ((feature, target) in targets) {
+            val raw = bindings[feature] ?: continue
+            val callers =
+                AccessibilityDexResolvers.callers(raw, InlineDeoptimizer.methodDescriptor(target))
+            if (callers.isNotEmpty()) {
+                deopt.deoptimizeSync(InlineDeoptimizer.resolveExecutables(loader, callers))
             }
         }
-            .getOrDefault(emptyList())
-        val classes =
-            (listOf(manager, serviceConnection, connection) + monitors).distinct().toTypedArray()
-        InlineDeoptimizer.deoptimizeClasses(
-            framework,
-            *classes,
-            onError = { member, error -> Log.w(TAG, "最適化解除に失敗しました: $member", error) },
-        )
     }
 
-    private val recent = HashMap<ComponentName, Long>()
-
-    private fun recentlyKept(name: ComponentName): Boolean =
-        synchronized(recent) {
-            (recent[name] ?: 0L) > android.os.SystemClock.uptimeMillis() - RECENT_MS
-        }
-
-    /** ユーザー補助ロックを保持したまま、配信形式ごとに別のレシーバを登録する。 */
-    @Synchronized
-    private fun listen(service: Any) {
-        if (hotReloadGate.isRetired || closed) return
-        if (receivers.isNotEmpty()) {
-            owner = WeakReference(service)
-            return
-        }
-        val receiverContext = context.get(service) as Context
-        val worker = HandlerThread("AccessibilityKeeper").apply { start() }
-        receivers =
+    /** ユーザーごとに専用のコンテキストで登録し、停止状態の照会にも同じものを使う。 */
+    private fun listen(service: Any, id: Int) {
+        if (id in subscriptions) return
+        check(!closed && !hotReloadGate.isRetired && id >= 0)
+        val base = context.get(service) as Context
+        val user = userHandleOf.invoke(null, id) as UserHandle
+        val receiverContext =
+            if (contextUserId.invoke(base) == id) base
+            else {
+                createUserContext.invoke(base, user, 0) as Context
+            }
+        check(contextUserId.invoke(receiverContext) == id)
+        val registration = HookTransaction { Log.w(TAG, "停止解除の受信処理を終了できませんでした", it) }
+        workers.removeAll { !it.isAlive }
+        val worker = HandlerThread("AccessibilityKeeper-$id").apply { start() }
+        workers.add(worker)
+        val receivers =
             registerUnstoppedReceivers(
-                transaction = receiverTransaction,
+                transaction = registration,
                 stopWorker = { worker.quitSafely() },
                 register = { spec ->
                     val receiver =
@@ -284,7 +361,7 @@ internal class KeeperHooks(
                             override fun onReceive(context: Context, intent: Intent) {
                                 hotReloadGate.runOrBypass(
                                     bypass = {},
-                                    active = { onPackageUnstopped(this, intent) },
+                                    active = { onPackageUnstopped(this, id, intent) },
                                 )
                             }
                         }
@@ -303,66 +380,113 @@ internal class KeeperHooks(
                 },
                 unregister = { receiverContext.unregisterReceiver(it) },
             )
+        subscriptions[id] = Subscription(receiverContext, user, receivers, registration)
         owner = WeakReference(service)
     }
 
-    private fun onPackageUnstopped(receiver: BroadcastReceiver, intent: Intent) {
+    private fun isStopped(id: Int, pkg: String): Boolean = runCatching {
+        subscriptions.getValue(id).context.packageManager.isPackageStopped(pkg)
+    }
+        .getOrDefault(true)
+
+    private fun onPackageUnstopped(receiver: BroadcastReceiver, id: Int, intent: Intent) {
         try {
             val pkg =
                 resolveUnstoppedPackage(
                     intent.data?.schemeSpecificPart,
                     intent.getStringExtra(Intent.EXTRA_PACKAGE_NAME),
                 ) ?: return
-            val service = synchronized(this) { owner.get() } ?: return
+            val service = owner.get() ?: return
             synchronized(getLock.invoke(service)!!) {
-                // 解除前にキューに入っていた古い通知は新しい待機に適用しない。
-                if (closed || receiver !in receivers) return
-                val released =
-                    synchronized(waiting) { waiting.filterTo(HashSet()) { it.packageName == pkg } }
-                if (released.isEmpty()) return
-                val state = currentUserState.invoke(service)!!
-                set(crashed, state).removeAll(released)
-                waiting.removeAll(released)
-                stopListeningIfIdle()
-                notifyUserStateChanged(service, state)
-                Log.i(TAG, "RESUMED $pkg user=${userId.getInt(state)}")
+                // 再停止後に届いた古い通知や、解除済みの登録からの通知を無視する。
+                val subscription = subscriptions[id] ?: return
+                if (closed || receiver !in subscription.receivers || !retention.hasWaiting(id, pkg))
+                    return
+                val user = intent.getParcelableExtra(Intent.EXTRA_USER, UserHandle::class.java)
+                val uid = intent.getIntExtra(Intent.EXTRA_UID, -1)
+                if (user != null && user != subscription.user) return
+                if (uid >= 0 && UserHandle.getUserHandleForUid(uid) != subscription.user) return
+                if (isStopped(id, pkg)) return
+                try {
+                    retention.onUnstopped(id, pkg) { user, names -> release(service, user, names) }
+                } finally {
+                    stopListeningIfIdle()
+                }
             }
         } catch (error: Throwable) {
             Log.e(TAG, "ACTION_PACKAGE_UNSTOPPED 受信処理で例外が発生しました", error)
         }
     }
 
+    private fun release(service: Any, id: Int, names: Set<ComponentName>) {
+        val state = stateForUser.invoke(service, id)!!
+        check(userId.getInt(state) == id)
+        val enabledServices = set(enabled, state)
+        set(crashed, state).removeAll(names)
+        if (names.any { it in enabledServices }) notifyUserStateChanged(service, state)
+    }
+
     private fun stopListeningIfIdle() {
-        if (receivers.isNotEmpty() && synchronized(waiting) { waiting.isEmpty() }) stopListening()
-    }
-
-    @Synchronized
-    private fun stopListening() {
-        receivers = emptyList()
-        receiverTransaction.releaseAll()
-    }
-
-    fun markRecent(names: Collection<ComponentName>) {
-        val now = android.os.SystemClock.uptimeMillis()
-        synchronized(recent) { names.forEach { recent[it] = now } }
+        subscriptions.entries.removeAll { (id, subscription) ->
+            if (retention.hasWaiting(id)) false
+            else {
+                subscription.transaction.releaseAll()
+                true
+            }
+        }
     }
 
     fun close() {
         closed = true
+        deopt.requestRetire()
         transaction.releaseAll()
         owner.clear()
     }
 
-    /** ホットリロード時に待機中サービスを引き継ぎ、新世代で受信リスナーを再登録する。 */
-    fun resume(manager: Any?) {
-        runCatching {
-            if (manager != null) {
-                synchronized(getLock.invoke(manager)!!) {
-                    if (synchronized(waiting) { waiting.isNotEmpty() }) listen(manager)
-                }
-            }
+    /** フックと受信処理を停止した後、ユーザー補助ロックを保持しない退役スレッドでだけ待つ。 */
+    fun awaitRetire(deadline: RetirementDeadline): Boolean =
+        workers.all { deadline.await(it) } && deopt.awaitRetire(deadline.remainingMillis())
+
+    fun savedWaiting(): Map<Int, Set<ComponentName>> = retention.snapshot()
+
+    /** 旧版の集合にはユーザー情報がないため、現在の状態で待機を確認できたものだけを引き継ぐ。 */
+    fun resume(service: Any?, saved: Any?) {
+        if (service == null) {
+            require((saved is Set<*> && saved.isEmpty()) || (saved is Bundle && saved.isEmpty))
+            return
         }
-            .onFailure { error -> Log.w(TAG, "待機中サービスの再開準備に失敗しました", error) }
+        synchronized(getLock.invoke(service)!!) {
+            when (saved) {
+                is Bundle ->
+                    for (key in saved.keySet()) {
+                        val id = key.toInt()
+                        val components =
+                            requireNotNull(
+                                saved.getParcelableArrayList(key, ComponentName::class.java),
+                            )
+                        retention.restore(id, components)
+                    }
+                is Set<*> ->
+                    synchronized(saved) {
+                        val state = currentUserState.invoke(service)!!
+                        val components = saved.filterIsInstanceTo(mutableSetOf<ComponentName>())
+                        require(components.size == saved.size)
+                        retention.restoreLegacy(
+                            userId.getInt(state),
+                            components,
+                            set(enabled, state),
+                            set(crashed, state),
+                        )
+                    }
+                else -> error("退避された待機情報の形式が不正です")
+            }
+            retention.resume(
+                register = { listen(service, it) },
+                isStopped = ::isStopped,
+                release = { id, names -> release(service, id, names) },
+                stopIfIdle = ::stopListeningIfIdle,
+            )
+        }
     }
 
     val managerInstance: Any?
@@ -376,7 +500,6 @@ internal class KeeperHooks(
 
         /** ユーザーが除外指定したパッケージ集合。未指定アプリはすべて許可を維持する。 */
         const val KEY_EXCLUDED = "excluded"
-        private const val RECENT_MS = 10_000L
 
         internal val PACKAGE_UNSTOPPED_FILTER_SPECS =
             listOf(
