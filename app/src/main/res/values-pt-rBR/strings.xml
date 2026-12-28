@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Accessibility Keeper</string>
+  <string name="description">Mantém a permissão de acessibilidade quando um app é forçado a parar</string>
+  <string name="summary">Forçar a parada normalmente desativa os serviços de acessibilidade de um app, exigindo que você os permita novamente. Este módulo mantém a permissão ativa para todos os apps que usam acessibilidade.</string>
+  <string name="status_waiting">Aguardando Xposed. No Vector, ative este módulo para o System Framework.</string>
+  <string name="status_connected">Conectado ao Xposed.</string>
+  <string name="hook_installed">Hooks do System Framework instalados.</string>
+  <string name="hook_failed">Falha ao instalar os hooks do System Framework.</string>
+  <string name="hook_suppressed">A proteção contra bootloop impediu a instalação dos hooks.</string>
+  <string name="hook_unknown">Ainda não há relatório sobre os hooks do System Framework.</string>
+  <string name="license_loading">Carregando…</string>
+  <string name="keep_permission">Manter acessibilidade após forçar parada</string>
+  <string name="after_force_stop">Após forçar parada</string>
+  <string name="mode_wait">Aguardar até o app ser aberto novamente</string>
+  <string name="mode_reconnect">Reconectar imediatamente</string>
+  <string name="mode_note">Durante a espera, as Configurações podem mostrar o serviço como não funcionando; ele retorna quando o app é aberto. Reconectar imediatamente reinicia o serviço de acessibilidade do app na hora.</string>
+  <string name="licenses">Licenças de código aberto</string>
+  <string name="apps_title">Apps</string>
+  <string name="apps_note">Todos os apps ficam ativados por padrão. Desative um app para permitir que forçar a parada desative sua acessibilidade normalmente.</string>
+  <string name="apps_empty">Nenhum app com serviços de acessibilidade encontrado.</string>
+  <string name="crash_guard_title">Proteção contra bootloop</string>
+  <string name="crash_guard_status_unknown">Ainda não há relatório da proteção contra bootloop.</string>
+  <string name="crash_guard_status_normal">A proteção contra bootloop permite a instalação dos hooks.</string>
+  <string name="crash_guard_status_blocked">Hooks pausados após %1$d inicializações incompletas consecutivas. Redefina abaixo ou atualize o módulo para reativar.</string>
+  <string name="crash_guard_status_reset_pending">Redefinição salva. Ela entrará em vigor na próxima reinicialização ou recarga.</string>
+  <string name="crash_guard_reset_button">Redefinir proteção contra falhas</string>
+  <string name="crash_guard_reset_failed">Falha ao salvar a solicitação de redefinição.</string>
+</resources>

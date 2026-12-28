@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Accessibility Keeper</string>
+  <string name="description">Bir uygulama durmaya zorlandığında erişilebilirlik iznini korur</string>
+  <string name="summary">Durmaya zorlamak normalde bir uygulamanın erişilebilirlik hizmetlerini kapatır ve yeniden izin vermeniz gerekir. Bu modül, erişilebilirlik kullanan her uygulama için bu izinleri açık tutar.</string>
+  <string name="status_waiting">Xposed bekleniyor. Vector\'da bu modülü Sistem Çerçevesi (System Framework) için etkinleştirin.</string>
+  <string name="status_connected">Xposed\'a bağlandı.</string>
+  <string name="hook_installed">Sistem Çerçevesi kancaları yüklendi.</string>
+  <string name="hook_failed">Sistem Çerçevesi kancası yüklenemedi.</string>
+  <string name="hook_suppressed">Önyükleme döngüsü koruması kanca yüklemesini engelledi.</string>
+  <string name="hook_unknown">Sistem Çerçevesi kancaları hakkında henüz rapor yok.</string>
+  <string name="license_loading">Yükleniyor…</string>
+  <string name="keep_permission">Durmaya zorladıktan sonra erişilebilirliği koru</string>
+  <string name="after_force_stop">Durmaya zorladıktan sonra</string>
+  <string name="mode_wait">Uygulama tekrar açılana kadar bekle</string>
+  <string name="mode_reconnect">Hemen yeniden bağlan</string>
+  <string name="mode_note">Beklerken Ayarlar hizmetin çalışmadığını gösterebilir; uygulama açıldığında devam eder. Hemen yeniden bağlan seçeneği, uygulamanın erişilebilirlik hizmetini anında yeniden başlatır.</string>
+  <string name="licenses">Açık kaynak lisansları</string>
+  <string name="apps_title">Uygulamalar</string>
+  <string name="apps_note">Varsayılan olarak tüm uygulamalar açıktır. Durmaya zorlamanın her zamanki gibi erişilebilirliği kapatması için ilgili uygulamayı kapatın.</string>
+  <string name="apps_empty">Erişilebilirlik hizmeti sunan uygulama bulunamadı.</string>
+  <string name="crash_guard_title">Önyükleme döngüsü koruması</string>
+  <string name="crash_guard_status_unknown">Henüz önyükleme döngüsü koruması raporu yok.</string>
+  <string name="crash_guard_status_normal">Önyükleme döngüsü koruması kanca yüklemesine izin veriyor.</string>
+  <string name="crash_guard_status_blocked">Art arda %1$d tamamlanmamış başlatmadan sonra kancalar duraklatıldı. Yeniden etkinleştirmek için aşağıdan sıfırlayın veya modülü güncelleyin.</string>
+  <string name="crash_guard_status_reset_pending">Sıfırlama kaydedildi. Bir sonraki yeniden başlatmada veya yeniden yüklemede geçerli olacak.</string>
+  <string name="crash_guard_reset_button">Çökme korumasını sıfırla</string>
+  <string name="crash_guard_reset_failed">Sıfırlama isteği kaydedilemedi.</string>
+</resources>

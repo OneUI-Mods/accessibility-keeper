@@ -1,0 +1,11 @@
+<resources>
+    <string name="license_back_action">返回</string>
+    <string name="license_app_section">此應用程式</string>
+    <string name="license_libraries_section">開放原始碼程式庫</string>
+    <string name="license_copy_action">複製</string>
+    <string name="license_project_title">應用程式授權</string>
+    <string name="license_component_notice">第三方聲明</string>
+    <string name="license_cannot_read">無法開啟此授權條款。</string>
+    <string name="license_find_component">搜尋程式庫</string>
+    <string name="license_find_empty">找不到相符的程式庫</string>
+</resources>

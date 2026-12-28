@@ -1,0 +1,11 @@
+<resources>
+    <string name="license_back_action">Geri</string>
+    <string name="license_app_section">Bu uygulama</string>
+    <string name="license_libraries_section">Açık kaynak kitaplıkları</string>
+    <string name="license_copy_action">Kopyala</string>
+    <string name="license_project_title">Uygulama lisansı</string>
+    <string name="license_component_notice">Üçüncü taraf bildirimleri</string>
+    <string name="license_cannot_read">Bu lisans açılamıyor.</string>
+    <string name="license_find_component">Kitaplık ara</string>
+    <string name="license_find_empty">Eşleşen kitaplık yok</string>
+</resources>

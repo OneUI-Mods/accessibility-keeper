@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Accessibility Keeper</string>
+  <string name="description">Mempertahankan izin aksesibilitas saat aplikasi dihentikan paksa</string>
+  <string name="summary">Berhenti paksa biasanya menonaktifkan layanan aksesibilitas aplikasi sehingga Anda harus mengizinkannya lagi. Modul ini mempertahankan izin tersebut untuk setiap aplikasi yang menggunakan aksesibilitas.</string>
+  <string name="status_waiting">Menunggu Xposed. Di Vector, aktifkan modul ini untuk System Framework.</string>
+  <string name="status_connected">Terhubung ke Xposed.</string>
+  <string name="hook_installed">Hook System Framework terpasang.</string>
+  <string name="hook_failed">Pemasangan hook System Framework gagal.</string>
+  <string name="hook_suppressed">Perlindungan bootloop mencegah pemasangan hook.</string>
+  <string name="hook_unknown">Belum ada laporan tentang hook System Framework.</string>
+  <string name="license_loading">Memuat…</string>
+  <string name="keep_permission">Pertahankan aksesibilitas setelah berhenti paksa</string>
+  <string name="after_force_stop">Setelah berhenti paksa</string>
+  <string name="mode_wait">Tunggu hingga aplikasi dibuka lagi</string>
+  <string name="mode_reconnect">Hubungkan ulang segera</string>
+  <string name="mode_note">Saat menunggu, Pengaturan mungkin menampilkan layanan tidak berfungsi; layanan akan berlanjut saat aplikasi dibuka. Hubungkan ulang segera akan langsung memulai ulang layanan aksesibilitas aplikasi.</string>
+  <string name="licenses">Lisensi sumber terbuka</string>
+  <string name="apps_title">Aplikasi</string>
+  <string name="apps_note">Semua aplikasi aktif secara bawaan. Nonaktifkan aplikasi agar berhenti paksa menonaktifkan aksesibilitasnya seperti biasa.</string>
+  <string name="apps_empty">Tidak ditemukan aplikasi dengan layanan aksesibilitas.</string>
+  <string name="crash_guard_title">Perlindungan bootloop</string>
+  <string name="crash_guard_status_unknown">Belum ada laporan perlindungan bootloop.</string>
+  <string name="crash_guard_status_normal">Perlindungan bootloop mengizinkan pemasangan hook.</string>
+  <string name="crash_guard_status_blocked">Hook dijeda setelah %1$d startup tidak selesai secara berturut-turut. Reset di bawah atau perbarui modul untuk mengaktifkan kembali.</string>
+  <string name="crash_guard_status_reset_pending">Reset disimpan. Perubahan berlaku pada boot ulang atau muat ulang berikutnya.</string>
+  <string name="crash_guard_reset_button">Reset perlindungan crash</string>
+  <string name="crash_guard_reset_failed">Gagal menyimpan permintaan reset.</string>
+</resources>

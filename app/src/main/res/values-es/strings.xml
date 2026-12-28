@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Accessibility Keeper</string>
+  <string name="description">Mantiene el permiso de accesibilidad al forzar la detención de una aplicación</string>
+  <string name="summary">Forzar la detención suele desactivar los servicios de accesibilidad de una aplicación, obligándote a permitirlos de nuevo. Este módulo los mantiene activos para todas las aplicaciones que usan accesibilidad.</string>
+  <string name="status_waiting">Esperando a Xposed. En Vector, activa este módulo para System Framework.</string>
+  <string name="status_connected">Conectado a Xposed.</string>
+  <string name="hook_installed">Hooks de System Framework instalados.</string>
+  <string name="hook_failed">No se pudieron instalar los hooks de System Framework.</string>
+  <string name="hook_suppressed">La protección contra bootloop impidió la instalación de hooks.</string>
+  <string name="hook_unknown">Aún no hay informes sobre los hooks de System Framework.</string>
+  <string name="license_loading">Cargando…</string>
+  <string name="keep_permission">Mantener accesibilidad tras forzar detención</string>
+  <string name="after_force_stop">Tras forzar la detención</string>
+  <string name="mode_wait">Esperar hasta que la aplicación vuelva a abrirse</string>
+  <string name="mode_reconnect">Reconectar de inmediato</string>
+  <string name="mode_note">Mientras espera, Ajustes puede mostrar que el servicio no funciona; se reanuda al abrir la aplicación. Reconectar de inmediato reinicia al instante el servicio de accesibilidad de la aplicación.</string>
+  <string name="licenses">Licencias de código abierto</string>
+  <string name="apps_title">Aplicaciones</string>
+  <string name="apps_note">Todas las aplicaciones están activadas de forma predeterminada. Desactiva una aplicación para que forzar su detención desactive la accesibilidad como de costumbre.</string>
+  <string name="apps_empty">No se encontraron aplicaciones con servicios de accesibilidad.</string>
+  <string name="crash_guard_title">Protección contra bootloop</string>
+  <string name="crash_guard_status_unknown">Aún no hay informes de protección contra bootloop.</string>
+  <string name="crash_guard_status_normal">La protección contra bootloop permite instalar hooks.</string>
+  <string name="crash_guard_status_blocked">Hooks pausados tras %1$d inicios incompletos consecutivos. Restablece abajo o actualiza el módulo para reactivarlos.</string>
+  <string name="crash_guard_status_reset_pending">Restablecimiento guardado. Tendrá efecto en el próximo reinicio o recarga.</string>
+  <string name="crash_guard_reset_button">Restablecer protección contra cierres</string>
+  <string name="crash_guard_reset_failed">No se pudo guardar la solicitud de restablecimiento.</string>
+</resources>

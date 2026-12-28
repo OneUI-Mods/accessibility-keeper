@@ -1,0 +1,8 @@
+<resources>
+    <string name="material_you_summary">Sesuaikan warna aplikasi dengan wallpaper Anda (menggunakan tema biru bawaan saat nonaktif)</string>
+    <string name="material_you_unavailable">Tidak didukung di perangkat ini; menggunakan tema biru bawaan</string>
+    <string name="catalog_summary">Aplikasi ini dan komponen sumber terbukanya (%1$d)</string>
+    <string name="license_copied">Disalin</string>
+    <string name="legal_license_text">Teks lisensi</string>
+    <string name="legal_notices">Atribusi</string>
+</resources>

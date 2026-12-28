@@ -1,0 +1,11 @@
+<resources>
+    <string name="license_back_action">Voltar</string>
+    <string name="license_app_section">Este app</string>
+    <string name="license_libraries_section">Bibliotecas de código aberto</string>
+    <string name="license_copy_action">Copiar</string>
+    <string name="license_project_title">Licença do app</string>
+    <string name="license_component_notice">Avisos de terceiros</string>
+    <string name="license_cannot_read">Não foi possível abrir esta licença.</string>
+    <string name="license_find_component">Pesquisar bibliotecas</string>
+    <string name="license_find_empty">Nenhuma biblioteca correspondente</string>
+</resources>

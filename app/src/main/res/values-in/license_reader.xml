@@ -1,0 +1,11 @@
+<resources>
+    <string name="license_back_action">Kembali</string>
+    <string name="license_app_section">Aplikasi ini</string>
+    <string name="license_libraries_section">Pustaka sumber terbuka</string>
+    <string name="license_copy_action">Salin</string>
+    <string name="license_project_title">Lisensi aplikasi</string>
+    <string name="license_component_notice">Pemberitahuan pihak ketiga</string>
+    <string name="license_cannot_read">Tidak dapat membuka lisensi ini.</string>
+    <string name="license_find_component">Cari pustaka</string>
+    <string name="license_find_empty">Tidak ada pustaka yang cocok</string>
+</resources>

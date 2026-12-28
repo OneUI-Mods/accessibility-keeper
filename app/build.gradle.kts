@@ -13,8 +13,8 @@ android {
         applicationId = "net.ryuya_dev.accessibilitykeeper"
         minSdk = 35
         targetSdk = 37
-        versionCode = 25
-        versionName = "0.1.23"
+        versionCode = 26
+        versionName = "0.1.24"
         ndk {
             // Galaxy 実機は 64bit arm64-v8a 専用のため不要 ABI（libdexkit 等）を除外して APK を軽量化
             abiFilters += "arm64-v8a"
@@ -22,7 +22,8 @@ android {
     }
     androidResources {
         // 自アプリの翻訳ロケールのみを保持し、Material / AndroidX の未使用ロケールを除外
-        localeFilters += listOf("en", "ja", "ko", "zh-rCN")
+        localeFilters +=
+            listOf("en", "ja", "ko", "zh-rCN", "zh-rTW", "ru", "pt-rBR", "in", "tr", "es")
     }
     dependenciesInfo {
         includeInApk = false

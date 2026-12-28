@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Accessibility Keeper</string>
+  <string name="description">Сохраняет разрешение на специальные возможности при принудительной остановке приложения</string>
+  <string name="summary">Принудительная остановка обычно отключает службы специальных возможностей приложения, и их приходится разрешать заново. Этот модуль сохраняет разрешение для всех приложений, использующих специальные возможности.</string>
+  <string name="status_waiting">Ожидание Xposed. Включите этот модуль для Системы Android (System Framework) в Vector.</string>
+  <string name="status_connected">Подключено к Xposed.</string>
+  <string name="hook_installed">Хуки System Framework установлены.</string>
+  <string name="hook_failed">Не удалось установить хуки System Framework.</string>
+  <string name="hook_suppressed">Защита от циклической перезагрузки предотвратила установку хуков.</string>
+  <string name="hook_unknown">Отчёт о хуках System Framework ещё не получен.</string>
+  <string name="license_loading">Загрузка…</string>
+  <string name="keep_permission">Сохранять специальные возможности после остановки</string>
+  <string name="after_force_stop">После принудительной остановки</string>
+  <string name="mode_wait">Ждать повторного открытия приложения</string>
+  <string name="mode_reconnect">Переподключать сразу</string>
+  <string name="mode_note">Во время ожидания в Настройках может отображаться, что служба не работает; она возобновится при открытии приложения. Режим «Переподключать сразу» немедленно перезапускает службу специальных возможностей приложения.</string>
+  <string name="licenses">Лицензии с открытым исходным кодом</string>
+  <string name="apps_title">Приложения</string>
+  <string name="apps_note">По умолчанию включены все приложения. Отключите приложение, чтобы принудительная остановка отключала его специальные возможности как обычно.</string>
+  <string name="apps_empty">Приложения со службами специальных возможностей не найдены.</string>
+  <string name="crash_guard_title">Защита от циклической перезагрузки</string>
+  <string name="crash_guard_status_unknown">Отчёт о защите от циклической перезагрузки ещё не получен.</string>
+  <string name="crash_guard_status_normal">Защита от циклической перезагрузки разрешает установку хуков.</string>
+  <string name="crash_guard_status_blocked">Хуки приостановлены после %1$d незавершённых запусков подряд. Сбросьте ниже или обновите модуль для повторного включения.</string>
+  <string name="crash_guard_status_reset_pending">Сброс сохранён и вступит в силу после следующей перезагрузки.</string>
+  <string name="crash_guard_reset_button">Сбросить защиту от сбоев</string>
+  <string name="crash_guard_reset_failed">Не удалось сохранить запрос на сброс.</string>
+</resources>

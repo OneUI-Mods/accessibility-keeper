@@ -1,0 +1,8 @@
+<resources>
+    <string name="material_you_summary">Combinar as cores do app com o papel de parede (usa o tema azul padrão quando desativado)</string>
+    <string name="material_you_unavailable">Não compatível com este dispositivo; usando o tema azul padrão</string>
+    <string name="catalog_summary">Este app e seus componentes de código aberto (%1$d)</string>
+    <string name="license_copied">Copiado</string>
+    <string name="legal_license_text">Texto da licença</string>
+    <string name="legal_notices">Atribuições</string>
+</resources>

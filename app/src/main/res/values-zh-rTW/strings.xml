@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Accessibility Keeper</string>
+  <string name="description">強制停止應用程式後仍維持無障礙權限</string>
+  <string name="summary">強制停止通常會關閉應用程式的無障礙服務，導致您必須重新允許。此模組會為所有使用無障礙功能的應用程式保留權限。</string>
+  <string name="status_waiting">正在等待 Xposed。請在 Vector 中為「系統架構」啟用此模組。</string>
+  <string name="status_connected">已連線至 Xposed。</string>
+  <string name="hook_installed">已安裝系統架構掛鉤。</string>
+  <string name="hook_failed">系統架構掛鉤安裝失敗。</string>
+  <string name="hook_suppressed">開機迴圈保護已阻止掛鉤安裝。</string>
+  <string name="hook_unknown">尚未收到系統架構掛鉤的狀態報告。</string>
+  <string name="license_loading">載入中…</string>
+  <string name="keep_permission">強制停止後保留無障礙權限</string>
+  <string name="after_force_stop">強制停止後</string>
+  <string name="mode_wait">等到再次開啟應用程式</string>
+  <string name="mode_reconnect">立即重新連線</string>
+  <string name="mode_note">等待期間，「設定」可能會顯示服務無法運作；再次開啟應用程式後即會恢復。「立即重新連線」會馬上重新啟動應用程式的無障礙服務。</string>
+  <string name="licenses">開放原始碼授權</string>
+  <string name="apps_title">應用程式</string>
+  <string name="apps_note">預設會開啟所有應用程式。若希望某應用程式在強制停止時照常關閉無障礙服務，請將其關閉。</string>
+  <string name="apps_empty">找不到提供無障礙服務的應用程式。</string>
+  <string name="crash_guard_title">開機迴圈保護</string>
+  <string name="crash_guard_status_unknown">尚未收到開機迴圈保護的狀態報告。</string>
+  <string name="crash_guard_status_normal">開機迴圈保護允許安裝掛鉤。</string>
+  <string name="crash_guard_status_blocked">因連續 %1$d 次未完成開機，掛鉤已暫停。請在下方重設或更新模組以重新啟用。</string>
+  <string name="crash_guard_status_reset_pending">已儲存重設要求，將於下次重新開機或重新載入時生效。</string>
+  <string name="crash_guard_reset_button">重設保護狀態</string>
+  <string name="crash_guard_reset_failed">無法儲存重設要求。</string>
+</resources>

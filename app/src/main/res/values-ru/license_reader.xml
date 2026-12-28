@@ -1,0 +1,11 @@
+<resources>
+    <string name="license_back_action">Назад</string>
+    <string name="license_app_section">Это приложение</string>
+    <string name="license_libraries_section">Библиотеки с открытым кодом</string>
+    <string name="license_copy_action">Копировать</string>
+    <string name="license_project_title">Лицензия приложения</string>
+    <string name="license_component_notice">Уведомления третьих сторон</string>
+    <string name="license_cannot_read">Не удалось открыть эту лицензию.</string>
+    <string name="license_find_component">Поиск библиотек</string>
+    <string name="license_find_empty">Подходящие библиотеки не найдены</string>
+</resources>
