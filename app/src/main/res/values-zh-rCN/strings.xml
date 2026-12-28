@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Accessibility Keeper</string>
+  <string name="description">在应用被强行停止时保留无障碍权限</string>
+  <string name="summary">强行停止通常会关闭应用的无障碍服务，导致需要重新授权。此模块可为所有使用无障碍功能的应用保留其授权状态。</string>
+  <string name="status_waiting">正在等待 Xposed。请在 Vector 中为系统框架启用此模块。</string>
+  <string name="status_connected">已连接到 Xposed。</string>
+  <string name="hook_installed">已安装系统框架 Hook。</string>
+  <string name="hook_failed">系统框架 Hook 安装失败。</string>
+  <string name="hook_suppressed">启动循环保护已阻止 Hook 安装。</string>
+  <string name="hook_unknown">尚未收到系统框架 Hook 的状态报告。</string>
+  <string name="license_loading">加载中…</string>
+  <string name="keep_permission">强行停止后保留无障碍权限</string>
+  <string name="after_force_stop">强行停止后</string>
+  <string name="mode_wait">等待应用再次打开</string>
+  <string name="mode_reconnect">立即重新连接</string>
+  <string name="mode_note">等待期间，系统设置中可能会显示该服务未运行；重新打开应用后即可恢复。选择“立即重新连接”会马上重启该应用的无障碍服务。</string>
+  <string name="licenses">开源许可证</string>
+  <string name="apps_title">应用</string>
+  <string name="apps_note">默认对所有应用开启。关闭某应用后，强行停止时将按系统默认行为关闭其无障碍权限。</string>
+  <string name="apps_empty">未找到提供无障碍服务的应用。</string>
+  <string name="crash_guard_title">启动循环保护</string>
+  <string name="crash_guard_status_unknown">尚未收到启动循环保护报告。</string>
+  <string name="crash_guard_status_normal">启动循环保护允许安装 Hook。</string>
+  <string name="crash_guard_status_blocked">检测到连续 %1$d 次未完成启动，已暂停 Hook。点击下方重置或更新模块即可重新启用。</string>
+  <string name="crash_guard_status_reset_pending">已保存重置请求。将在下次重启或重新加载后生效。</string>
+  <string name="crash_guard_reset_button">重置崩溃保护</string>
+  <string name="crash_guard_reset_failed">保存重置请求失败。</string>
+</resources>

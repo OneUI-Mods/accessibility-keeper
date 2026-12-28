@@ -1,0 +1,8 @@
+<resources>
+    <string name="material_you_summary">根据壁纸颜色调整应用主题色（关闭时使用默认蓝色主题）</string>
+    <string name="material_you_unavailable">此设备不支持动态取色，将使用默认蓝色主题</string>
+    <string name="catalog_summary">本应用及所使用的开源组件（%1$d 项）</string>
+    <string name="license_copied">已复制</string>
+    <string name="legal_license_text">许可证正文</string>
+    <string name="legal_notices">署名与声明</string>
+</resources>

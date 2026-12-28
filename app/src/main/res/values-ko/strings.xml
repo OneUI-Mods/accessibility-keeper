@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Accessibility Keeper</string>
+  <string name="description">앱을 강제 중지해도 접근성 권한을 유지합니다</string>
+  <string name="summary">앱을 강제 중지하면 일반적으로 해당 앱의 접근성 서비스가 꺼져 다시 허용해야 합니다. 이 모듈은 접근성을 사용하는 모든 앱의 허용 상태를 유지합니다.</string>
+  <string name="status_waiting">Xposed 연결을 기다리는 중입니다. Vector에서 시스템 프레임워크에 이 모듈을 활성화하세요.</string>
+  <string name="status_connected">Xposed에 연결되었습니다.</string>
+  <string name="hook_installed">시스템 프레임워크 훅이 설치되었습니다.</string>
+  <string name="hook_failed">시스템 프레임워크 훅 설치에 실패했습니다.</string>
+  <string name="hook_suppressed">부트루프 보호로 인해 훅 설치가 중단되었습니다.</string>
+  <string name="hook_unknown">시스템 프레임워크 훅 상태가 아직 보고되지 않았습니다.</string>
+  <string name="license_loading">불러오는 중…</string>
+  <string name="keep_permission">강제 중지 후에도 접근성 유지</string>
+  <string name="after_force_stop">강제 중지 후</string>
+  <string name="mode_wait">앱을 다시 열 때까지 대기</string>
+  <string name="mode_reconnect">즉시 다시 연결</string>
+  <string name="mode_note">대기 중에는 설정에 서비스가 작동하지 않는 것으로 표시될 수 있으며, 앱을 다시 열면 재개됩니다. 즉시 다시 연결을 선택하면 해당 앱의 접근성 서비스를 바로 다시 시작합니다.</string>
+  <string name="licenses">오픈소스 라이선스</string>
+  <string name="apps_title">앱</string>
+  <string name="apps_note">기본적으로 모든 앱이 켜져 있습니다. 강제 중지 시 평소처럼 접근성을 끄려는 앱은 꺼 두세요.</string>
+  <string name="apps_empty">접근성 서비스를 제공하는 앱을 찾을 수 없습니다.</string>
+  <string name="crash_guard_title">부트루프 보호</string>
+  <string name="crash_guard_status_unknown">부트루프 보호 보고가 아직 없습니다.</string>
+  <string name="crash_guard_status_normal">부트루프 보호가 훅 설치를 허용하고 있습니다.</string>
+  <string name="crash_guard_status_blocked">연속 %1$d회의 미완료 부팅이 감지되어 훅이 일시 중지되었습니다. 아래에서 초기화하거나 모듈을 업데이트하면 다시 활성화됩니다.</string>
+  <string name="crash_guard_status_reset_pending">초기화가 저장되었습니다. 다음 재부팅 또는 리로드 시 적용됩니다.</string>
+  <string name="crash_guard_reset_button">충돌 보호 초기화</string>
+  <string name="crash_guard_reset_failed">초기화 요청을 저장하지 못했습니다.</string>
+</resources>
