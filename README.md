@@ -1,6 +1,6 @@
 # Accessibility Keeper
 
-[日本語](README.md) · [English](README.en.md)
+**日本語** | [English](README.en.md) | [한국어](docs/README.ko.md) | [简体中文](docs/README.zh-CN.md) | [繁體中文](docs/README.zh-TW.md) | [Русский](docs/README.ru.md) | [Português (Brasil)](docs/README.pt-BR.md) | [Bahasa Indonesia](docs/README.id.md) | [Türkçe](docs/README.tr.md) | [Español](docs/README.es.md)
 
 アプリを強制終了しても、ユーザー補助の許可とショートカットを保持する Vector / Xposed モジュールです。アプリのプロセスは通常どおり終了します。
 
@@ -14,7 +14,7 @@
 ## 対応環境
 
 - Android 15〜17 の Galaxy / One UI（`arm64-v8a`）
-- v0.1.18 のインストールには Android 15（`minSdk = 35`）以降が必要です。ターゲットは Android 17（`targetSdk = 37`）です。
+- インストールには Android 15（`minSdk = 35`）以降が必要です。ターゲットは Android 17（`targetSdk = 37`）です。
 - Vector（libxposed API 102）
 
 ## 使い方
@@ -35,6 +35,14 @@
 
 アプリの「ブートループ保護」で状態を確認できます。「保護状態をリセット」を押すと、次の端末再起動またはモジュールのリロード時にフックが再開します。モジュールを更新した場合や、OS 更新で `Build.FINGERPRINT` が変わった場合も、自動的に再開します。
 
+## 対応言語
+
+アプリ UI と README は以下の **全 10 言語** に対応しています。
+
+- 日本語、English、한국어、简体中文、繁體中文、Русский、Português (Brasil)、Bahasa Indonesia、Türkçe、Español
+
+初期設定ではシステムの言語に従います。Android 13 以降の OS 設定（**アプリごとの言語** / `localeConfig`）に対応しており、端末の設定からアプリの表示言語を個別に切り替えられます。
+
 ## 外観
 
 Material 3 のライトテーマとダークテーマに対応しています。アプリで「Material You」をオンにすると壁紙に合わせたダイナミックカラーが適用され、オフにすると標準のブルーテーマに戻ります。
@@ -42,7 +50,7 @@ Material 3 のライトテーマとダークテーマに対応しています。
 ## 起動とメモリ使用量
 
 - DexKit の解析結果を機能ごとに保存し、通常の起動時は永続キャッシュを使います。システム更新で内部構造が変わった場合やモジュールの更新時など、キャッシュを再利用できないときだけ再解析します。
-- リリース APK は R8 でコードとリソースを縮小し、対応 ABI を `arm64-v8a`、言語を日本語と英語（`ja`、`en`）に絞っています。これにより、APK のサイズと `system_server` 内で DEX が占めるメモリを削減しています。
+- リリース APK は R8 でコードとリソースを縮小し、対応 ABI を `arm64-v8a`、言語リソースを対応する 10 言語（`en`、`ja`、`ko`、`zh-rCN`、`zh-rTW`、`ru`、`pt-rBR`、`in`、`tr`、`es`）に絞っています。これにより、APK のサイズと `system_server` 内で DEX が占めるメモリを削減しています。
 
 ## ライセンス
 
