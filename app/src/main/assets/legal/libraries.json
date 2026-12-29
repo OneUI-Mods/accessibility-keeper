@@ -402,8 +402,8 @@
     "id": "dev.rikka.ndk.thirdparty:cxx",
     "title": "cxx",
     "version": "1.2.0",
-    "license": "Apache-2.0",
-    "asset": "legal/APACHE-2.0.txt",
+    "license": "Apache-2.0 WITH LLVM-exception",
+    "asset": "legal/LIBCXX-1.2.0.txt",
     "notice": "dev.rikka.ndk.thirdparty:cxx:1.2.0\nhttps://github.com/RikkaW/libcxx-prefab\nCopyright belongs to the respective authors and contributors."
   },
   {
@@ -490,8 +490,8 @@
     "id": "org.luckypray:dexkit",
     "title": "DexKit",
     "version": "2.3.1",
-    "license": "Apache-2.0",
-    "asset": "legal/APACHE-2.0.txt",
+    "license": "LGPL-3.0 / Apache-2.0",
+    "asset": "legal/DEXKIT-2.3.1.txt",
     "notice": "org.luckypray:dexkit:2.3.1\nhttps://github.com/LuckyPray/DexKit\nCopyright belongs to the respective authors and contributors."
   }
 ]

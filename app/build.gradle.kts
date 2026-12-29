@@ -13,8 +13,8 @@ android {
         applicationId = "net.ryuya_dev.accessibilitykeeper"
         minSdk = 35
         targetSdk = 37
-        versionCode = 26
-        versionName = "0.1.24"
+        versionCode = 27
+        versionName = "0.1.25"
         ndk {
             // Galaxy 実機は 64bit arm64-v8a 専用のため不要 ABI（libdexkit 等）を除外して APK を軽量化
             abiFilters += "arm64-v8a"
@@ -30,6 +30,7 @@ android {
         includeInBundle = false
     }
     buildFeatures { buildConfig = true }
+    sourceSets.getByName("test").resources.directories.add("src/main/assets")
     buildTypes {
         release {
             isDebuggable = false
@@ -82,6 +83,7 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.2.1")
     implementation("com.google.android.material:material:1.14.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20261213")
     testImplementation("io.github.libxposed:api:102.0.0")
 }
 
