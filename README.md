@@ -55,3 +55,9 @@ Material 3 のライトテーマとダークテーマに対応しています。
 ## ライセンス
 
 Accessibility Keeper は [MIT License](LICENSE) で公開しています。アプリ内の「オープンソースライセンス」では、アプリ本体と DexKit などの依存ライブラリのライセンスを共通の全画面表示で確認できます。一覧の検索とライセンス本文のコピーに対応しています。
+
+## 開発を応援する
+
+このプロジェクトが役に立ったら、[GitHub Sponsors](https://github.com/sponsors/ryuya0124) で開発を応援していただけるとうれしいです。
+
+[![開発を応援する](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

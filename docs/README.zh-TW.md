@@ -55,3 +55,9 @@
 ## 授權
 
 Accessibility Keeper 依 [MIT License](../LICENSE) 釋出。可在應用程式內的 **開放原始碼授權** 透過全螢幕檢視器搜尋與複製應用程式本體及 DexKit 等相依函式庫的授權全文。
+
+## 支持開發
+
+如果這個專案對你有幫助，歡迎透過 [GitHub Sponsors](https://github.com/sponsors/ryuya0124) 支持我的開發工作。
+
+[![支持開發](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

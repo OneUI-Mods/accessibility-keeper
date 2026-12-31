@@ -55,3 +55,9 @@
 ## 许可证
 
 Accessibility Keeper 基于 [MIT License](../LICENSE) 发布。可在应用内的 **开源许可证** 页面使用统一全屏阅读器查看、搜索并复制应用本体及 DexKit 等依赖库的许可证全文。
+
+## 支持开发
+
+如果这个项目对你有帮助，欢迎通过 [GitHub Sponsors](https://github.com/sponsors/ryuya0124) 支持我的开发工作。
+
+[![支持开发](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

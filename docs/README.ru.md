@@ -55,3 +55,9 @@
 ## Лицензия
 
 Accessibility Keeper распространяется под лицензией [MIT License](../LICENSE). В разделе **Лицензии открытого ПО** внутри приложения можно просматривать, искать и копировать полные тексты лицензий приложения и его зависимостей, включая DexKit.
+
+## Поддержать разработку
+
+Если этот проект вам полезен, вы можете поддержать мою работу через [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Поддержать разработку](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

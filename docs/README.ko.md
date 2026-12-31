@@ -55,3 +55,9 @@ Material 3 라이트/다크 테마를 지원합니다. 앱에서 **Material You*
 ## 라이선스
 
 Accessibility Keeper는 [MIT License](../LICENSE)로 공개됩니다. 앱 내 **오픈소스 라이선스**에서 앱 본체와 DexKit 등 의존 라이브러리의 라이선스를 전체 화면 뷰어로 검색·복사할 수 있습니다.
+
+## 개발 후원하기
+
+이 프로젝트가 도움이 되었다면 [GitHub Sponsors](https://github.com/sponsors/ryuya0124)를 통해 개발을 후원해 주세요.
+
+[![개발 후원하기](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

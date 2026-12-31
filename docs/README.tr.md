@@ -55,3 +55,9 @@ Material 3 açık ve koyu temalarını destekler. Duvar kağıdınıza göre din
 ## Lisans
 
 Accessibility Keeper, [MIT License](../LICENSE) altında yayımlanmıştır. Uygulama içindeki **Açık kaynak lisansları** ekranından uygulama ve DexKit dahil bağımlılıklarının lisanslarını tam ekran okuyucuda arayabilir ve metni kopyalayabilirsiniz.
+
+## Geliştirmeye destek olun
+
+Bu projeyi yararlı bulduysanız çalışmalarıma [GitHub Sponsors](https://github.com/sponsors/ryuya0124) üzerinden destek olabilirsiniz.
+
+[![Geliştirmeye destek olun](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

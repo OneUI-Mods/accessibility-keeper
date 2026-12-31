@@ -55,3 +55,9 @@ The app supports Material 3 light and dark themes. Turn on **Material You** in t
 ## License
 
 Accessibility Keeper is released under the [MIT License](LICENSE). Open **Open-source licenses** in the app to view licenses for the app and its dependencies, including DexKit, in the same full-screen reader. You can search the list and copy the license text.
+
+## Support development
+
+If this project helps you, consider supporting my work on [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Support development](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)
