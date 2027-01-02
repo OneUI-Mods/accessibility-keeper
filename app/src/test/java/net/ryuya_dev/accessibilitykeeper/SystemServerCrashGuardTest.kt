@@ -3,6 +3,7 @@ package net.ryuya_dev.accessibilitykeeper
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,6 +15,8 @@ import org.junit.rules.TemporaryFolder
 /** SystemServerCrashGuard のブートループ抑止・解除・遅延確定・I/O エラー記録を検証するテスト。 */
 class SystemServerCrashGuardTest {
     @get:Rule val temp = TemporaryFolder()
+    private val minimumDelayMs = 20L
+    private val pollIntervalMs = 30L
 
     @Test
     fun schedulerTimesOutWhenIdleAndIgnoresRequestsAfterShutdown() {
@@ -234,6 +237,76 @@ class SystemServerCrashGuardTest {
             guard.shutdown()
         }
     }
+
+    @Test
+    fun pollsUntilBootCompletesAndMarksHealthyBeforeMaximumDelay() {
+        val healthy = CountDownLatch(1)
+        val checkTimes = mutableListOf<Long>()
+        val guard =
+            pollingGuard(healthy) {
+                checkTimes += System.nanoTime()
+                checkTimes.size == 3
+            }
+        try {
+            assertTrue(guard.beginAttempt(resetEpoch = 0L).allowed)
+            val scheduledAt = System.nanoTime()
+            guard.scheduleHealthy()
+
+            // 上限の 5 秒を待たず、3 回目の確認で正常起動が確定する。
+            assertTrue(healthy.await(2, TimeUnit.SECONDS))
+            assertEquals(3, checkTimes.size)
+            assertTrue(
+                checkTimes.first() - scheduledAt >= TimeUnit.MILLISECONDS.toNanos(minimumDelayMs),
+            )
+            for ((previous, current) in checkTimes.zipWithNext()) {
+                assertTrue(current - previous >= TimeUnit.MILLISECONDS.toNanos(pollIntervalMs))
+            }
+            assertEquals(0, guard.beginAttempt(resetEpoch = 0L).state.failures)
+        } finally {
+            guard.shutdown()
+        }
+    }
+
+    @Test
+    fun cancellingDuringPollingStopsBootChecksAndLeavesStartupPending() {
+        val healthy = CountDownLatch(1)
+        val incompleteChecks = CountDownLatch(2)
+        val bootCompleted = AtomicBoolean(false)
+        val checkedAfterCancel = AtomicBoolean(false)
+        val guard =
+            pollingGuard(healthy) {
+                val completed = bootCompleted.get()
+                if (completed) checkedAfterCancel.set(true) else incompleteChecks.countDown()
+                completed
+            }
+        try {
+            assertTrue(guard.beginAttempt(resetEpoch = 0L).allowed)
+            guard.scheduleHealthy()
+            assertTrue(incompleteChecks.await(2, TimeUnit.SECONDS))
+            guard.cancelScheduledHealthy()
+            bootCompleted.set(true)
+
+            // 世代の照合で正常確定を防ぐだけでなく、次の確認自体も取り消される。
+            assertFalse(healthy.await(200, TimeUnit.MILLISECONDS))
+            assertFalse(checkedAfterCancel.get())
+            assertEquals(1, guard.beginAttempt(resetEpoch = 0L).state.failures)
+        } finally {
+            guard.shutdown()
+        }
+    }
+
+    private fun pollingGuard(healthy: CountDownLatch, isBootCompleted: () -> Boolean) =
+        SystemServerCrashGuard(
+            stateFile = File(temp.root, "guard.properties"),
+            moduleVersion = 16,
+            fingerprintProvider = { "fp-1" },
+            healthyDelayMs = 5_000L,
+            logWarn = { _, _ -> },
+            logInfo = { if (it.contains("CRASH_GUARD_HEALTHY")) healthy.countDown() },
+            healthyMinDelayMs = minimumDelayMs,
+            bootPollIntervalMs = pollIntervalMs,
+            isBootCompleted = isBootCompleted,
+        )
 
     @Test
     fun logsWarningOnIoFailureWhenStatePathIsDirectory() {

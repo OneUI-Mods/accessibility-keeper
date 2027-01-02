@@ -6,20 +6,21 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
+import dev.ryuya.xposedkit.CancelHandle
 import dev.ryuya.xposedkit.CrashGuardPolicy
 import dev.ryuya.xposedkit.CrashGuardState
 import dev.ryuya.xposedkit.CrashGuardStorage
 import java.io.File
-import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
  * system_server 向けブートループ防止 CrashGuard。
  *
- * 起動のたびに試行回数を記録し、既定で 50 秒間安定して動作したら正常起動として確定する。600 秒以内に 3 回連続で起動が完了しなかった場合は、
- * 次の起動からフック登録を抑止する。モジュールのバージョン、Build.FINGERPRINT、手動リセットの世代番号のいずれかが変わると抑止を解除する。
+ * 起動のたびに試行回数を記録する。既定では最低 15 秒待ってから 5 秒ごとに起動完了を確認し、完了を検知した時点か、遅くとも 50 秒で正常起動として確定する。
+ *
+ * 600 秒以内に 3 回連続で起動が完了しなかった場合は、次の起動からフック登録を抑止する。
+ * モジュールのバージョン、Build.FINGERPRINT、手動リセットの世代番号のいずれかが変わると抑止を解除する。
  */
 internal class SystemServerCrashGuard(
     private val stateFile: File = File(STATE_FILE),
@@ -35,6 +36,9 @@ internal class SystemServerCrashGuard(
     },
     private val logInfo: (String) -> Unit = { message -> Log.i(KeeperHooks.TAG, message) },
     private val onStateReported: ((GuardState) -> Unit)? = null,
+    private val healthyMinDelayMs: Long = CrashGuardPolicy.DEFAULT_SYSTEM_BOOT_HEALTHY_MIN_DELAY_MS,
+    private val bootPollIntervalMs: Long = CrashGuardPolicy.DEFAULT_SYSTEM_BOOT_POLL_INTERVAL_MS,
+    private val isBootCompleted: () -> Boolean = CrashGuardPolicy::isSystemBootCompleted,
 ) {
     /** 起動判定とアプリへの報告に使う保護状態のスナップショット。 */
     internal data class GuardState(
@@ -80,7 +84,7 @@ internal class SystemServerCrashGuard(
     internal val allowsCoreThreadTimeOut: Boolean
         get() = scheduler.allowsCoreThreadTimeOut()
 
-    private var scheduledHealthy: ScheduledFuture<*>? = null
+    private var scheduledHealthy: CancelHandle? = null
     private var generation: Long = 0L
     private var lastState: GuardState? = null
 
@@ -188,27 +192,25 @@ internal class SystemServerCrashGuard(
         notifyReported(updated)
     }
 
-    /** 起動安定確認後に markHealthy() を実行するバックグラウンド遅延タスクを予約する。 */
+    /** 起動完了の検知または待ち時間の上限到達で正常起動を確定する処理を予約する。 */
     fun scheduleHealthy() {
         synchronized(lock) {
             if (scheduler.isShutdown) return
             cancelScheduledHealthyLocked()
             val expectedGeneration = generation
             scheduledHealthy =
-                try {
-                    scheduler.schedule(
-                        { markHealthyInternal(expectedGeneration) },
-                        healthyDelayMs,
-                        TimeUnit.MILLISECONDS,
-                    )
-                } catch (error: RejectedExecutionException) {
-                    if (!scheduler.isShutdown) throw error
-                    null
-                }
+                CrashGuardPolicy.scheduleSystemHealthy(
+                    executor = scheduler,
+                    onHealthy = Runnable { markHealthyInternal(expectedGeneration) },
+                    minDelayMs = healthyMinDelayMs,
+                    maxDelayMs = healthyDelayMs,
+                    pollIntervalMs = bootPollIntervalMs,
+                    isBootCompleted = isBootCompleted,
+                )
         }
     }
 
-    /** ホットリロード時などに予約済みの遅延タイマーを解除する。 */
+    /** ホットリロード時などに予約済みの起動完了確認を取り消す。 */
     fun cancelScheduledHealthy() {
         synchronized(lock) { cancelScheduledHealthyLocked() }
     }
@@ -259,7 +261,7 @@ internal class SystemServerCrashGuard(
 
     private fun cancelScheduledHealthyLocked() {
         generation += 1L
-        scheduledHealthy?.cancel(false)
+        scheduledHealthy?.cancel()
         scheduledHealthy = null
     }
 
